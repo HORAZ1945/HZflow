@@ -1,5 +1,5 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.1.0"
 #endif
 
 [Setup]
@@ -7,7 +7,7 @@ AppId={{9B7E3C4F-5A12-4E8D-B2C1-4F90E1A8D321}
 AppName=HZFlow
 AppVersion={#MyAppVersion}
 AppPublisher=HZFlow
-AppPublisherURL=https://github.com/
+AppPublisherURL=https://github.com/HORAZ1945/HZflow
 DefaultDirName={autopf}\HZFlow
 DefaultGroupName=HZFlow
 DisableProgramGroupPage=yes
@@ -20,7 +20,12 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
+Uninstallable=yes
+UninstallDisplayName=HZFlow
 UninstallDisplayIcon={app}\HZFlow.exe
+#if FileExists("..\assets\hzflow.ico")
+SetupIconFile=..\assets\hzflow.ico
+#endif
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
