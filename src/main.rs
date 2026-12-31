@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod app;
 mod audio;
 mod config;
@@ -6,18 +8,27 @@ mod hotkey;
 mod i18n;
 mod injector;
 mod theme;
+mod tray;
 mod widget;
 
 use eframe::egui;
 
 fn main() -> eframe::Result<()> {
+    let icon_rgba = widget::build_app_icon_rgba(64);
+    let icon_data = egui::IconData {
+        rgba: icon_rgba,
+        width: 64,
+        height: 64,
+    };
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("HZFlow — Offline Voice Studio")
             .with_inner_size([960.0, 660.0])
             .with_min_inner_size([780.0, 540.0])
             .with_transparent(false)
-            .with_decorations(true),
+            .with_decorations(true)
+            .with_icon(std::sync::Arc::new(icon_data)),
         ..Default::default()
     };
 
