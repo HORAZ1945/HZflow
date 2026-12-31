@@ -44,6 +44,16 @@ impl AudioCapture {
         self.recording.load(Ordering::Relaxed)
     }
 
+    /// Non-destructive snapshot of captured 16 kHz mono audio for Live Typing.
+    pub fn snapshot(&self, apply_dsp: bool) -> Vec<f32> {
+        let raw = self.buffer.lock().clone();
+        if apply_dsp {
+            apply_speech_clarity_dsp(raw)
+        } else {
+            raw
+        }
+    }
+
     pub fn start(&mut self, device_name: Option<&str>) -> Result<(), String> {
         if self.is_recording() {
             return Ok(());
@@ -117,13 +127,63 @@ impl AudioCapture {
         Ok(())
     }
 
-    pub fn stop(&mut self) -> Vec<f32> {
+    pub fn stop(&mut self, apply_dsp: bool) -> Vec<f32> {
         self.recording.store(false, Ordering::Relaxed);
         self.stream.take();
         *self.level.lock() = 0.0;
         let mut guard = self.buffer.lock();
-        std::mem::take(&mut *guard)
+        let raw = std::mem::take(&mut *guard);
+        if apply_dsp {
+            apply_speech_clarity_dsp(raw)
+        } else {
+            raw
+        }
     }
+}
+
+/// Lightweight speech clarity DSP:
+/// 1. 1st-order ~80 Hz high-pass filter to cut low-frequency rumble/hum.
+/// 2. Gentle high-shelf presence emphasis (speech consonants ~1.5–4 kHz).
+/// 3. Soft auto-gain normalization capped safely to prevent clipping.
+pub fn apply_speech_clarity_dsp(mut samples: Vec<f32>) -> Vec<f32> {
+    if samples.len() < 32 {
+        return samples;
+    }
+
+    // 1. High-pass at ~80 Hz (alpha ≈ 0.969 at 16 kHz)
+    let hp_alpha = 0.969_f32;
+    let mut prev_x = 0.0_f32;
+    let mut prev_y = 0.0_f32;
+    // 2. Mild pre-emphasis for crisp speech clarity
+    let mut peak = 0.001_f32;
+    let mut prev_hp = 0.0_f32;
+
+    for s in &mut samples {
+        let x = *s;
+        let hp = hp_alpha * (prev_y + x - prev_x);
+        prev_x = x;
+        prev_y = hp;
+
+        // Subtle consonant boost
+        let clarity = (hp + 0.18 * (hp - prev_hp)).clamp(-1.0, 1.0);
+        prev_hp = hp;
+        *s = clarity;
+
+        let a = clarity.abs();
+        if a > peak {
+            peak = a;
+        }
+    }
+
+    // 3. Auto-gain toward ~0.72 peak (max boost 2.5x so silence stays quiet)
+    if peak > 0.03 {
+        let target_gain = (0.72 / peak).clamp(0.85, 2.5);
+        for s in &mut samples {
+            *s = (*s * target_gain).clamp(-0.98, 0.98);
+        }
+    }
+
+    samples
 }
 
 fn process_chunk(
@@ -139,7 +199,6 @@ fn process_chunk(
         return;
     }
 
-    // Downmix to mono
     let mut mono = Vec::with_capacity(data.len() / channels);
     let mut sq_sum = 0.0f32;
     for frame in data.chunks(channels) {
@@ -149,7 +208,6 @@ fn process_chunk(
         mono.push(sample);
     }
 
-    // Smooth RMS meter value for animations
     let rms = (sq_sum / mono.len().max(1) as f32).sqrt();
     let visual = (rms * 4.2).clamp(0.0, 1.0);
     {
@@ -157,7 +215,6 @@ fn process_chunk(
         *lvl = *lvl * 0.55 + visual * 0.45;
     }
 
-    // Linear resample to 16 kHz if needed
     let resampled = if src_rate == TARGET_SAMPLE_RATE || src_rate == 0 {
         mono
     } else {

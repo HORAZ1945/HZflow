@@ -90,11 +90,12 @@ impl HotkeyPreset {
 pub enum HotkeyMode {
     PushToTalk,
     Toggle,
+    Both,
 }
 
 impl Default for HotkeyMode {
     fn default() -> Self {
-        Self::PushToTalk
+        Self::Both
     }
 }
 
@@ -144,6 +145,13 @@ pub struct AppConfig {
     pub sound_cues: bool,
     pub launch_on_startup: bool,
     pub listener_enabled: bool,
+    /// Liquid Glass starts OFF by default until the user accepts the centered first-run prompt.
+    pub liquid_glass_enabled: bool,
+    pub liquid_glass_prompt_seen: bool,
+    /// Stream recognized words live while holding the hotkey.
+    pub live_typing: bool,
+    /// Lightweight speech clarity DSP filter (80 Hz high-pass + auto clarity boost).
+    pub audio_dsp_enabled: bool,
 }
 
 impl Default for AppConfig {
@@ -157,7 +165,7 @@ impl Default for AppConfig {
             mic_gain: 1.0,
             vad_threshold: 0.45,
             hotkey: HotkeyPreset::CtrlSpace,
-            hotkey_mode: HotkeyMode::PushToTalk,
+            hotkey_mode: HotkeyMode::Both,
             output_mode: OutputMode::AutoPastePreserveClipboard,
             widget_always_visible: true,
             widget_position: WidgetPosition::TopCenter,
@@ -166,6 +174,10 @@ impl Default for AppConfig {
             sound_cues: true,
             launch_on_startup: false,
             listener_enabled: true,
+            liquid_glass_enabled: false,
+            liquid_glass_prompt_seen: false,
+            live_typing: true,
+            audio_dsp_enabled: true,
         }
     }
 }

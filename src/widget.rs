@@ -1,8 +1,9 @@
 use crate::config::WidgetPosition;
+use crate::glass::paint_glass_overlay;
 use crate::theme::ThemePalette;
-use egui::{
-    pos2, vec2, Align2, Color32, Context, FontId, Painter, Pos2, Rect, Rounding, Stroke,
-    ViewportBuilder, ViewportClass, ViewportId, WindowLevel,
+use eframe::egui::{
+    self, pos2, vec2, Align2, Color32, Context, FontId, Painter, Pos2, Rect, Rounding, Stroke,
+    ViewportBuilder, ViewportId,
 };
 use std::f32::consts::TAU;
 
@@ -14,6 +15,7 @@ pub enum AppState {
     Done,
 }
 
+#[derive(Debug, Clone)]
 pub struct WidgetParams {
     pub state: AppState,
     pub audio_level: f32,
@@ -23,6 +25,7 @@ pub struct WidgetParams {
     pub opacity: f32,
     pub always_visible: bool,
     pub hotkey_label: &'static str,
+    pub glass_enabled: bool,
 }
 
 #[cfg(target_os = "windows")]
@@ -48,57 +51,54 @@ pub fn show_floating_ear_widget(ctx: &Context, palette: &ThemePalette, params: &
             params.state,
             AppState::Listening | AppState::Processing | AppState::Done
         );
-
     if !should_show {
         return;
     }
 
     let scale = params.scale.clamp(0.75, 1.5);
-    let width = if params.state == AppState::Listening {
-        214.0 * scale
+    let inner_w = if params.state == AppState::Listening {
+        220.0 * scale
     } else {
-        186.0 * scale
+        192.0 * scale
     };
-    let height = 42.0 * scale;
+    let inner_h = 44.0 * scale;
+    // Generous transparent padding around the capsule so rounded corners & glow never clip
+    let pad = 10.0 * scale;
+    let width = inner_w + pad * 2.0;
+    let height = inner_h + pad * 2.0;
 
-    // TRUE monitor width divided by DPI scaling so pill is dead-center at the top edge
     let screen_w = monitor_logical_width(ctx);
     let x = match params.position {
         WidgetPosition::TopCenter => ((screen_w - width) * 0.5).max(0.0),
-        WidgetPosition::TopLeft => 24.0,
-        WidgetPosition::TopRight => (screen_w - width - 24.0).max(24.0),
+        WidgetPosition::TopLeft => 18.0,
+        WidgetPosition::TopRight => (screen_w - width - 18.0).max(18.0),
     };
-    let y = 12.0;
+    let y = 6.0;
 
-    let vp_id = ViewportId::from_hash_of("hzflow_floating_ear_pill");
+    let vp_id = ViewportId::from_hash_of("hzflow_floating_dot_scope_pill");
     let builder = ViewportBuilder::default()
-        .with_title("HZFlow Pill")
+        .with_title("HZFlow Dot Scope")
         .with_inner_size([width, height])
         .with_position([x, y])
         .with_decorations(false)
         .with_transparent(true)
         .with_always_on_top()
-        .with_window_level(WindowLevel::AlwaysOnTop)
+        .with_mouse_passthrough(true)
         .with_resizable(false)
-        .with_taskbar(false)
-        .with_mouse_passthrough(true);
+        .with_taskbar(false);
 
-    ctx.show_viewport_immediate(vp_id, builder, |vctx, class| {
-        if class == ViewportClass::Embedded {
-            return;
-        }
-        vctx.request_repaint();
-
+    ctx.show_viewport_immediate(vp_id, builder, |vctx, _class| {
         egui::CentralPanel::default()
             .frame(egui::Frame::none().fill(Color32::TRANSPARENT))
             .show(vctx, |ui| {
                 let (rect, _) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
-                draw_wave_pill(ui.painter(), rect, palette, params, scale);
+                let pill_rect = rect.shrink(pad);
+                draw_wave_pill(ui.painter(), pill_rect, palette, params, scale);
             });
     });
 }
 
-/// Generates a crisp monochrome-on-obsidian Hz waveform RGBA icon (for window, taskbar, tray).
+/// Generates a crisp monochrome-on-obsidian Hz waveform RGBA icon (window, taskbar, tray).
 pub fn build_app_icon_rgba(size: u32) -> Vec<u8> {
     let mut buf = vec![0u8; (size * size * 4) as usize];
     let s = size as f32;
@@ -109,7 +109,6 @@ pub fn build_app_icon_rgba(size: u32) -> Vec<u8> {
         for x in 0..size {
             let fx = x as f32 + 0.5 - half;
             let fy = y as f32 + 0.5 - half;
-            // Rounded-square SDF for modern Windows icon look
             let corner = s * 0.24;
             let qx = fx.abs() - (r - corner);
             let qy = fy.abs() - (r - corner);
@@ -117,21 +116,18 @@ pub fn build_app_icon_rgba(size: u32) -> Vec<u8> {
 
             let idx = ((y * size + x) * 4) as usize;
             if dist <= 0.0 {
-                // Dark obsidian glass gradient background
                 let grad = (1.0 - (y as f32 / s)) * 18.0;
-                let mut cr = (14.0 + grad) as f32;
-                let mut cg = (14.0 + grad) as f32;
-                let mut cb = (18.0 + grad) as f32;
+                let mut cr = 14.0 + grad;
+                let mut cg = 14.0 + grad;
+                let mut cb = 18.0 + grad;
                 let alpha = ((-dist).clamp(0.0, 1.0) * 255.0) as u8;
 
-                // Subtle silver rim
                 if dist > -1.8 {
-                    cr = 95.0;
-                    cg = 98.0;
-                    cb = 112.0;
+                    cr = 110.0;
+                    cg = 116.0;
+                    cb = 132.0;
                 }
 
-                // Crisp high-frequency white Hz wave bars across center
                 let nx = (x as f32 + 0.5) / s;
                 let ny = (y as f32 + 0.5) / s;
                 let env = (1.0 - ((nx - 0.5) / 0.36).powi(2)).max(0.0);
@@ -139,9 +135,9 @@ pub fn build_app_icon_rgba(size: u32) -> Vec<u8> {
                 let d_wave = (ny - wave_y).abs();
                 if nx > 0.16 && nx < 0.84 && d_wave < 0.055 {
                     let bright = (1.0 - d_wave / 0.055).clamp(0.0, 1.0);
-                    cr = cr + (255.0 - cr) * bright;
-                    cg = cg + (255.0 - cg) * bright;
-                    cb = cb + (255.0 - cb) * bright;
+                    cr += (255.0 - cr) * bright;
+                    cg += (255.0 - cg) * bright;
+                    cb += (255.0 - cb) * bright;
                 }
 
                 buf[idx] = cr.clamp(0.0, 255.0) as u8;
@@ -154,17 +150,17 @@ pub fn build_app_icon_rgba(size: u32) -> Vec<u8> {
     buf
 }
 
-/// Reusable glassy Dynamic-Island pill renderer (also used in Themes live preview).
+/// Reusable Hex-style Dot Scope Liquid Glass capsule renderer.
 pub fn draw_wave_pill(
     painter: &Painter,
-    rect: Rect,
+    pill_rect: Rect,
     palette: &ThemePalette,
     params: &WidgetParams,
     scale: f32,
 ) {
     let t = params.time as f32;
-    let alpha = (params.opacity.clamp(0.45, 1.0) * 218.0) as u8;
-    let pill_rect = rect.shrink(2.0 * scale);
+    let base_alpha = if params.glass_enabled { 188.0 } else { 224.0 };
+    let alpha = (params.opacity.clamp(0.45, 1.0) * base_alpha) as u8;
     let rounding = Rounding::same(pill_rect.height() * 0.5);
 
     let accent = match params.state {
@@ -174,21 +170,21 @@ pub fn draw_wave_pill(
         AppState::Done => palette.success,
     };
 
-    // Subtle glassy outer shadow / active glow
+    // Active outer glow ring
     if matches!(params.state, AppState::Listening | AppState::Processing) {
         let pulse = (t * 14.0).sin() * 0.5 + 0.5;
-        let glow_alpha = (28.0 + pulse * 42.0) as u8;
+        let glow_alpha = (30.0 + pulse * 48.0) as u8;
         painter.rect_stroke(
-            pill_rect.expand(1.5 * scale),
-            Rounding::same((pill_rect.height() + 3.0 * scale) * 0.5),
+            pill_rect.expand(2.2 * scale),
+            Rounding::same((pill_rect.height() + 4.4 * scale) * 0.5),
             Stroke::new(
-                2.5 * scale,
+                2.6 * scale,
                 Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), glow_alpha),
             ),
         );
     }
 
-    // Translucent frosted obsidian glass body
+    // Translucent obsidian/glass body
     let bg = Color32::from_rgba_unmultiplied(
         palette.pill_bg.r(),
         palette.pill_bg.g(),
@@ -197,31 +193,38 @@ pub fn draw_wave_pill(
     );
     painter.rect_filled(pill_rect, rounding, bg);
 
-    // Top specular glass sheen line
-    let sheen_rect = Rect::from_min_max(
-        pos2(pill_rect.left() + 14.0 * scale, pill_rect.top() + 1.0 * scale),
-        pos2(pill_rect.right() - 14.0 * scale, pill_rect.top() + 2.2 * scale),
-    );
-    painter.rect_filled(
-        sheen_rect,
-        Rounding::same(1.0 * scale),
-        Color32::from_rgba_unmultiplied(255, 255, 255, 42),
-    );
+    // Hex-style subtle phosphor Dot-Matrix grid inside the capsule
+    let dot_step = 6.5 * scale;
+    let dot_alpha = if params.state == AppState::Listening { 26 } else { 15 };
+    let dot_col = Color32::from_rgba_unmultiplied(255, 255, 255, dot_alpha);
+    let mut gx = pill_rect.left() + 14.0 * scale;
+    while gx < pill_rect.right() - 12.0 * scale {
+        let mut gy = pill_rect.top() + 8.0 * scale;
+        while gy < pill_rect.bottom() - 6.0 * scale {
+            painter.circle_filled(pos2(gx, gy), 0.75 * scale, dot_col);
+            gy += dot_step;
+        }
+        gx += dot_step;
+    }
 
-    // Crisp glass rim border
-    let rim_alpha = if params.state == AppState::Listening {
-        175
+    // Optical refraction top specular sheen & prism rim
+    if params.glass_enabled {
+        paint_glass_overlay(painter, pill_rect, rounding, palette.is_dark, accent);
     } else {
-        80
-    };
-    painter.rect_stroke(
-        pill_rect,
-        rounding,
-        Stroke::new(
-            1.1 * scale,
-            Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), rim_alpha),
-        ),
-    );
+        painter.rect_stroke(
+            pill_rect,
+            rounding,
+            Stroke::new(
+                1.1 * scale,
+                Color32::from_rgba_unmultiplied(
+                    accent.r(),
+                    accent.g(),
+                    accent.b(),
+                    if params.state == AppState::Listening { 175 } else { 85 },
+                ),
+            ),
+        );
+    }
 
     // Left HZ badge
     let badge_center = pos2(pill_rect.left() + 22.0 * scale, pill_rect.center().y);
@@ -265,7 +268,7 @@ pub fn draw_wave_pill(
             painter.circle_filled(
                 badge_center,
                 badge_r,
-                Color32::from_rgba_unmultiplied(255, 255, 255, 26),
+                Color32::from_rgba_unmultiplied(255, 255, 255, 28),
             );
             draw_hz_badge(painter, badge_center, 7.5 * scale, Color32::WHITE, scale);
         }
@@ -285,12 +288,11 @@ pub fn draw_wave_pill(
 
     match params.state {
         AppState::Listening => {
-            // Fast, gritty, sharp multi-harmonic Hz oscilloscope waveform ("فزفزفز")
+            // Fast, gritty, sharp multi-harmonic Hz oscilloscope waveform
             let wave_w = (content_right - content_left - 12.0 * scale).max(60.0 * scale);
-            let pts_count = 34;
+            let pts_count = 36;
             let amp = (params.audio_level.max(0.24) * 14.5 * scale).min(15.5 * scale);
 
-            // Ghost harmonic layer behind main wave
             let mut ghost = Vec::with_capacity(pts_count);
             let mut main_wave = Vec::with_capacity(pts_count);
             for i in 0..pts_count {
@@ -298,11 +300,10 @@ pub fn draw_wave_pill(
                 let x = content_left + u * wave_w;
                 let env = (u * std::f32::consts::PI).sin().powf(0.8);
 
-                // Deterministic high-frequency pseudo-jitter for gritty raw Hz feel
                 let raw_a = (u * 29.0 + t * 38.0).sin() * 0.55;
                 let raw_b = (u * 53.0 - t * 57.0).sin() * 0.30;
                 let raw_c = (u * 89.0 + t * 73.0).cos() * 0.25;
-                let spike = ((i as f32 * 13.7 + t * 44.0).sin()).abs().powi(3) * 0.45;
+                let spike = ((i as f32 * 13.7 + t * 44.0).sin()).abs().powi(3) * 0.48;
                 let sign = if (i as f32 + (t * 28.0).floor()) as i32 % 2 == 0 {
                     1.0
                 } else {
@@ -327,7 +328,6 @@ pub fn draw_wave_pill(
                 Stroke::new(1.7 * scale, Color32::WHITE),
             ));
 
-            // Tiny live red dot
             painter.circle_filled(
                 pos2(pill_rect.right() - 12.0 * scale, cy),
                 3.0 * scale,
@@ -340,16 +340,16 @@ pub fn draw_wave_pill(
                 Align2::LEFT_CENTER,
                 "Transcribing...",
                 FontId::proportional(11.5 * scale),
-                palette.text,
+                accent,
             );
         }
         AppState::Done => {
             painter.text(
                 pos2(content_left, cy),
                 Align2::LEFT_CENTER,
-                "Done ✓",
+                "Typed",
                 FontId::proportional(12.0 * scale),
-                palette.success,
+                accent,
             );
         }
         AppState::Idle => {
@@ -382,20 +382,4 @@ pub fn draw_hz_badge(painter: &Painter, center: Pos2, size: f32, color: Color32,
         pos2(center.x + size * 0.9, center.y),
     ];
     painter.add(egui::Shape::line(pts, Stroke::new(1.7 * scale, color)));
-}
-
-#[allow(dead_code)]
-pub fn draw_ear_pill(
-    painter: &Painter,
-    rect: Rect,
-    palette: &ThemePalette,
-    params: &WidgetParams,
-    scale: f32,
-) {
-    draw_wave_pill(painter, rect, palette, params, scale);
-}
-
-#[allow(dead_code)]
-pub fn draw_ear_icon(painter: &Painter, center: Pos2, size: f32, color: Color32, scale: f32) {
-    draw_hz_badge(painter, center, size, color, scale);
 }
