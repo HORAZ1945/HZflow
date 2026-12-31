@@ -57,10 +57,10 @@ impl ThemeId {
     pub fn apply_to(self, theme: &mut Theme, liquid_glass: bool, glass_tint: f32, reduce_motion: bool) {
         theme.dark = self.is_dark();
         theme.accent = self.accent();
-        theme.glass_tint = glass_tint.clamp(0.05, 0.95);
+        theme.glass_tint = glass_tint.clamp(0.05, 0.90);
         theme.reduce_transparency = !liquid_glass;
         theme.reduce_motion = reduce_motion;
-        theme.adaptive = false;
+        theme.adaptive = liquid_glass;
     }
 
     /// Generates a rich multi-orb mesh gradient wallpaper so rust-glass optical
@@ -68,12 +68,12 @@ impl ThemeId {
     pub fn build_wallpaper_rgba(self, w: u32, h: u32) -> Vec<u8> {
         let (base, orbs): ([f32; 3], [([f32; 2], f32, [f32; 3]); 4]) = match self {
             Self::ObsidianAura => (
-                [0.03, 0.04, 0.07],
+                [0.02, 0.03, 0.067],
                 [
-                    ([0.18, 0.22], 0.58, [0.16, 0.36, 0.88]),
-                    ([0.82, 0.18], 0.52, [0.38, 0.18, 0.72]),
-                    ([0.74, 0.84], 0.55, [0.06, 0.48, 0.62]),
-                    ([0.24, 0.82], 0.46, [0.10, 0.22, 0.54]),
+                    ([0.14, 0.30], 0.60, [0.12, 0.44, 0.98]),
+                    ([0.84, 0.26], 0.54, [0.46, 0.16, 0.90]),
+                    ([0.70, 0.86], 0.58, [0.04, 0.62, 0.78]),
+                    ([0.26, 0.84], 0.50, [0.08, 0.28, 0.68]),
                 ],
             ),
             Self::NeonPulse => (
@@ -136,12 +136,19 @@ impl ThemeId {
                     }
                 }
 
-                // Subtle diagonal light ribbons that show off bevel refraction
-                let diag = (nx * 0.85 + ny * 0.55) * std::f32::consts::PI * 2.6;
-                let wave = (diag.sin() * 0.5 + 0.5).powi(3) * if self.is_dark() { 0.08 } else { 0.06 };
-                r = (r + wave).clamp(0.0, 1.0);
-                g = (g + wave * 1.05).clamp(0.0, 1.0);
-                b = (b + wave * 1.20).clamp(0.0, 1.0);
+                // Vivid diagonal refraction ribbons + soft top-edge fade so the window blends seamlessly into the titlebar
+                let diag = (nx * 0.90 + ny * 0.60) * std::f32::consts::PI * 3.0;
+                let ribbon = (diag.sin() * 0.5 + 0.5).powi(3) * if self.is_dark() { 0.14 } else { 0.08 };
+                let top_blend = (ny * 4.5).clamp(0.0, 1.0);
+                r = (r + ribbon * top_blend).clamp(0.0, 1.0);
+                g = (g + ribbon * 1.12 * top_blend).clamp(0.0, 1.0);
+                b = (b + ribbon * 1.28 * top_blend).clamp(0.0, 1.0);
+                if self.is_dark() {
+                    let edge = (1.0 - (ny * 6.0).clamp(0.0, 1.0)) * 0.65;
+                    r = r * (1.0 - edge) + 0.02 * edge;
+                    g = g * (1.0 - edge) + 0.031 * edge;
+                    b = b * (1.0 - edge) + 0.067 * edge;
+                }
 
                 let idx = ((y * w + x) * 4) as usize;
                 buf[idx] = (r * 255.0) as u8;

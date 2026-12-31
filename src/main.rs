@@ -28,7 +28,7 @@ fn main() -> Result<(), String> {
             rgba: icon_rgba,
         }),
         title_bar_follows_theme: true,
-        title_bar_colors: Some([Color::hex(0xE8EFF8), Color::hex(0x0B0F1A)]),
+        title_bar_colors: Some([Color::hex(0xE6EEF8), Color::hex(0x050811)]),
     };
 
     run(options, app::HZFlowApp::new())

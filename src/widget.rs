@@ -123,8 +123,8 @@ impl FloatingPillHandle {
 }
 
 /// Renders the floating capsule into premultiplied BGRA pixels for Win32 UpdateLayeredWindow.
-/// Design: matte obsidian capsule, single 1px crisp glass rim, glowing state dot,
-/// and 32 full-height razor-sharp vertical Hz needle spikes (zero dot matrix, zero double border).
+/// Design: translucent frosted Liquid Glass capsule, dual specular bevel rim, glowing state dot,
+/// and 32 full-height razor-sharp vertical Hz needle spikes.
 #[cfg(target_os = "windows")]
 fn render_pill_bgra(w: usize, h: usize, snap: &PillSnapshot, phase: f32) -> Vec<u8> {
     let mut bgra = vec![0u8; w * h * 4];
@@ -147,7 +147,7 @@ fn render_pill_bgra(w: usize, h: usize, snap: &PillSnapshot, phase: f32) -> Vec<
 
     let base_alpha = snap.opacity.clamp(0.45, 1.0);
 
-    // 1. Capsule body + single 1px crisp specular rim
+    // 1. Capsule body + dual optical specular bevel rim
     for y in 0..h {
         let py = y as f32 + 0.5 - cy;
         let ny = (py + half_h) / (half_h * 2.0).max(1.0);
@@ -162,29 +162,34 @@ fn render_pill_bgra(w: usize, h: usize, snap: &PillSnapshot, phase: f32) -> Vec<
                 continue;
             }
 
-            // Rich obsidian matte body with faint vertical depth
-            let mut r = 10.0 + (1.0 - ny) * 14.0;
-            let mut g = 12.0 + (1.0 - ny) * 16.0;
-            let mut b = 18.0 + (1.0 - ny) * 24.0;
-            let mut a = base_alpha * coverage;
+            // Translucent frosted Liquid Glass capsule body with subtle diagonal optical sheen
+            let nx = x as f32 / wf.max(1.0);
+            let sheen = ((nx * 0.75 + ny * 0.9 - 0.55) * std::f32::consts::PI).cos().max(0.0).powi(4);
+            let top_gloss = (1.0 - ny * 1.45).clamp(0.0, 1.0).powi(2);
+            let mut r = 12.0 + (1.0 - ny) * 22.0 + sheen * 28.0 + top_gloss * 26.0;
+            let mut g = 18.0 + (1.0 - ny) * 28.0 + sheen * 36.0 + top_gloss * 32.0;
+            let mut b = 30.0 + (1.0 - ny) * 42.0 + sheen * 48.0 + top_gloss * 42.0;
+            let glass_alpha = (base_alpha * 0.76).clamp(0.42, 0.84);
+            let mut a = glass_alpha * coverage;
 
-            // Single 1px crisp specular glass rim (stronger on top edge, faint on bottom)
-            if dist > -1.35 {
-                let rim = ((dist + 1.35) / 1.35).clamp(0.0, 1.0);
-                let top_bias = (1.15 - ny * 0.85).clamp(0.18, 1.0);
+            // Dual optical bevel rim: bright top specular arc + cool cyan/accent bottom bounce
+            if dist > -2.4 {
+                let rim = ((dist + 2.4) / 2.4).clamp(0.0, 1.0).powi(2);
+                let top_arc = (1.18 - ny * 1.05).clamp(0.0, 1.0);
+                let bot_arc = ((ny - 0.55) / 0.45).clamp(0.0, 1.0);
                 let tint_mix = if snap.state == PillState::Listening || snap.state == PillState::Done {
-                    0.45
+                    0.55
                 } else {
-                    0.12
+                    0.28
                 };
-                let rr = 235.0 * (1.0 - tint_mix) + ar as f32 * tint_mix;
-                let rg = 242.0 * (1.0 - tint_mix) + ag as f32 * tint_mix;
+                let rr = 242.0 * (1.0 - tint_mix) + ar as f32 * tint_mix;
+                let rg = 248.0 * (1.0 - tint_mix) + ag as f32 * tint_mix;
                 let rb = 255.0 * (1.0 - tint_mix) + ab as f32 * tint_mix;
-                let rim_alpha = rim * top_bias * 0.72;
+                let rim_alpha = rim * (top_arc * 0.86 + bot_arc * 0.42);
                 r = r * (1.0 - rim_alpha) + rr * rim_alpha;
                 g = g * (1.0 - rim_alpha) + rg * rim_alpha;
                 b = b * (1.0 - rim_alpha) + rb * rim_alpha;
-                a = a.max(rim_alpha * coverage);
+                a = a.max((rim_alpha * 0.92).min(0.98) * coverage);
             }
 
             let idx = (y * w + x) * 4;
