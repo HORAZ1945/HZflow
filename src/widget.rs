@@ -123,8 +123,8 @@ impl FloatingPillHandle {
 }
 
 /// Renders the floating capsule into premultiplied BGRA pixels for Win32 UpdateLayeredWindow.
-/// Design: translucent frosted Liquid Glass capsule, dual specular bevel rim, glowing state dot,
-/// and 32 full-height razor-sharp vertical Hz needle spikes.
+/// Design: matte obsidian capsule, single 1px crisp glass rim, glowing state dot,
+/// and 32 full-height razor-sharp vertical Hz needle spikes (zero dot matrix, zero double border).
 #[cfg(target_os = "windows")]
 fn render_pill_bgra(w: usize, h: usize, snap: &PillSnapshot, phase: f32) -> Vec<u8> {
     let mut bgra = vec![0u8; w * h * 4];
@@ -147,7 +147,7 @@ fn render_pill_bgra(w: usize, h: usize, snap: &PillSnapshot, phase: f32) -> Vec<
 
     let base_alpha = snap.opacity.clamp(0.45, 1.0);
 
-    // 1. Capsule body + dual optical specular bevel rim
+    // 1. Capsule body + single 1px crisp specular rim
     for y in 0..h {
         let py = y as f32 + 0.5 - cy;
         let ny = (py + half_h) / (half_h * 2.0).max(1.0);
@@ -236,63 +236,99 @@ fn render_pill_bgra(w: usize, h: usize, snap: &PillSnapshot, phase: f32) -> Vec<
         }
     }
 
-    // 3. 32 full-height razor-sharp vertical Hz needle spikes
-    let wave_left = dot_x + dot_r + hf * 0.30;
-    let wave_right = wf - pad - half_h * 0.62;
-    let wave_w = (wave_right - wave_left).max(20.0);
-    let bars = 32usize;
-    let max_bar_h = (hf * 0.62).max(12.0);
-    let bar_w = (wave_w / (bars as f32 * 2.1)).clamp(1.2, 2.2);
+    // 3. Continuous razor-sharp, high-speed Hz radio oscilloscope trace (zero dots)
+    let wave_left = dot_x + dot_r + hf * 0.24;
+    let wave_right = wf - pad - half_h * 0.56;
+    let wave_w = (wave_right - wave_left).max(24.0);
+    let max_amp = (hf * 0.40).max(9.0);
 
-    for i in 0..bars {
-        let t = i as f32 / (bars - 1) as f32;
-        let center_env = (1.0 - ((t - 0.5) * 2.0).powi(2)).clamp(0.18, 1.0);
-        let raw_amp = match snap.state {
-            PillState::Idle => 0.10 + 0.06 * ((t * 9.0 + phase * 1.4).sin().abs()) * center_env,
+    let alpha = if snap.state == PillState::Idle { 0.58 } else { 0.98 };
+    let cr = if snap.state == PillState::Listening {
+        245.0 * 0.45 + ar as f32 * 0.55
+    } else {
+        ar as f32
+    };
+    let cg = if snap.state == PillState::Listening {
+        250.0 * 0.45 + ag as f32 * 0.55
+    } else {
+        ag as f32
+    };
+    let cb = if snap.state == PillState::Listening {
+        255.0 * 0.45 + ab as f32 * 0.55
+    } else {
+        ab as f32
+    };
+
+    let sample_wave = |t: f32| -> f32 {
+        let env = (1.0 - ((t - 0.5) * 2.0).powi(2)).clamp(0.06, 1.0).powf(0.55);
+        match snap.state {
+            PillState::Idle => {
+                let s1 = (t * 28.0 + phase * 5.2).sin();
+                let s2 = (t * 63.0 - phase * 9.5).sin();
+                (s1 * 0.06 + s2 * 0.03) * env
+            }
             PillState::Listening => {
-                let p = snap.peaks[i].clamp(0.0, 1.0);
-                (0.14 + p * 0.86) * center_env
+                // Linearly interpolate signed peak buffer for genuine fast voice transients
+                let pos = t * 31.0;
+                let i0 = pos.floor() as usize;
+                let i1 = (i0 + 1).min(31);
+                let frac = pos - i0 as f32;
+                let p0 = snap.peaks[i0.min(31)];
+                let p1 = snap.peaks[i1];
+                let raw_signed = p0 + (p1 - p0) * frac;
+                let energy = (p0.abs().max(p1.abs()) * 0.9 + 0.16).clamp(0.16, 1.0);
+                // High-frequency crisp MHz radio carrier modulated by real microphone peaks
+                let carrier = (t * 58.0 - phase * 26.0).sin() * 0.58
+                    + (t * 119.0 + phase * 42.0).sin() * 0.30
+                    + (t * 197.0 - phase * 61.0).sin() * 0.12;
+                let spike = raw_signed * 0.72 + carrier * energy * 0.85;
+                (spike * env).clamp(-1.0, 1.0)
             }
             PillState::Transcribing => {
-                0.22 + 0.52 * ((t * 10.0 - phase * 4.5).sin().abs()) * center_env
+                let s1 = (t * 44.0 - phase * 18.0).sin();
+                let s2 = (t * 92.0 + phase * 29.0).sin();
+                (s1 * 0.42 + s2 * 0.24) * env
             }
-            PillState::Done => 0.18 + 0.25 * center_env,
-            PillState::Error => 0.16,
-        };
+            PillState::Done => (t * 20.0 + phase * 4.0).sin() * 0.12 * env,
+            PillState::Error => (t * 36.0 + phase * 14.0).sin() * 0.18 * env,
+        }
+    };
 
-        let half_bar = (raw_amp * max_bar_h * 0.5).max(1.5);
-        let bx = wave_left + t * wave_w;
-        let x0 = (bx - bar_w * 0.5).floor() as i32;
-        let x1 = (bx + bar_w * 0.5).ceil() as i32;
-        let y0 = (cy - half_bar).floor() as i32;
-        let y1 = (cy + half_bar).ceil() as i32;
+    let x_start = wave_left.floor() as i32;
+    let x_end = wave_right.ceil() as i32;
+    let mut prev_y = cy + sample_wave(0.0) * max_amp;
+    let thickness = if snap.state == PillState::Listening { 1.45 } else { 1.15 };
 
-        let alpha = if snap.state == PillState::Idle { 0.55 } else { 0.96 };
-        let cr = if snap.state == PillState::Listening {
-            240.0 * 0.45 + ar as f32 * 0.55
-        } else {
-            ar as f32
-        };
-        let cg = if snap.state == PillState::Listening {
-            246.0 * 0.45 + ag as f32 * 0.55
-        } else {
-            ag as f32
-        };
-        let cb = if snap.state == PillState::Listening {
-            255.0 * 0.45 + ab as f32 * 0.55
-        } else {
-            ab as f32
-        };
+    for x in x_start..=x_end {
+        let t = ((x as f32 - wave_left) / wave_w).clamp(0.0, 1.0);
+        let cur_y = cy + sample_wave(t) * max_amp;
+        let seg_min = prev_y.min(cur_y);
+        let seg_max = prev_y.max(cur_y);
+        let y0 = (seg_min - 3.0).floor() as i32;
+        let y1 = (seg_max + 3.0).ceil() as i32;
 
         for y in y0..=y1 {
-            let vy = ((y as f32 + 0.5 - cy).abs() - (half_bar - 0.6)).max(0.0);
-            let va = (1.0 - vy).clamp(0.0, 1.0);
-            for x in x0..=x1 {
-                let vx = ((x as f32 + 0.5 - bx).abs() - (bar_w * 0.5 - 0.5)).max(0.0);
-                let ha = (1.0 - vx).clamp(0.0, 1.0);
-                blend_pixel(&mut bgra, x, y, cr, cg, cb, alpha * va * ha);
+            let yf = y as f32 + 0.5;
+            // Vertical distance to continuous segment [seg_min, seg_max] so steep spikes never break
+            let d = if yf < seg_min {
+                seg_min - yf
+            } else if yf > seg_max {
+                yf - seg_max
+            } else {
+                0.0
+            };
+
+            // Tight glow halo + razor-sharp white-hot core
+            if d < 3.2 {
+                let glow = ((3.2 - d) / 3.2).powi(2) * (if snap.state == PillState::Listening { 0.38 } else { 0.20 });
+                blend_pixel(&mut bgra, x, y, ar as f32, ag as f32, ab as f32, glow * alpha);
+            }
+            let core = ((thickness - d) / 0.85).clamp(0.0, 1.0);
+            if core > 0.0 {
+                blend_pixel(&mut bgra, x, y, cr, cg, cb, core * alpha);
             }
         }
+        prev_y = cur_y;
     }
 
     bgra
@@ -312,10 +348,10 @@ mod windows_pill {
     use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
     use windows_sys::Win32::Graphics::Gdi::{
         AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
-        CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC,
-        ReleaseDC, SelectObject,
+        CreateCompatibleDC, CreateDIBSection, CreateRoundRectRgn, DIB_RGB_COLORS, DeleteDC,
+        DeleteObject, GetDC, ReleaseDC, SelectObject, SetWindowRgn,
     };
-    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryA};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DispatchMessageW, GetSystemMetrics, HWND_TOPMOST,
         MSG, PM_REMOVE, PeekMessageW, RegisterClassW, SM_CXSCREEN, SW_HIDE, SW_SHOWNOACTIVATE,
@@ -326,6 +362,57 @@ mod windows_pill {
 
     fn to_wide(s: &str) -> Vec<u16> {
         OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+    }
+
+
+    #[repr(C)]
+    struct AccentPolicy {
+        accent_state: u32,
+        accent_flags: u32,
+        gradient_color: u32,
+        animation_id: u32,
+    }
+
+    #[repr(C)]
+    struct WindowCompositionAttribData {
+        attrib: u32,
+        pv_data: *mut core::ffi::c_void,
+        cb_data: usize,
+    }
+
+    /// Applies real OS-level desktop Blur-Behind to the floating capsule HWND
+    /// (adapted from tauri-apps/window-vibrancy, zero extra dependencies).
+    unsafe fn apply_pill_glass_backdrop(hwnd: HWND, w: i32, h: i32) {
+        unsafe {
+            // Clip the OS blur strictly to the pill capsule shape (prevents square halo artifacts)
+            let rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, h, h);
+            if !rgn.is_null() {
+                SetWindowRgn(hwnd, rgn, 1);
+            }
+
+            type SetWcaFn =
+                unsafe extern "system" fn(HWND, *mut WindowCompositionAttribData) -> i32;
+            let user32 = LoadLibraryA(b"user32.dll\0".as_ptr());
+            if user32.is_null() {
+                return;
+            }
+            if let Some(proc_ptr) = GetProcAddress(user32, b"SetWindowCompositionAttribute\0".as_ptr()) {
+                let set_wca: SetWcaFn = core::mem::transmute(proc_ptr);
+                // ACCENT_ENABLE_BLURBEHIND = 3 (real behind-window desktop/live-wallpaper blur)
+                let mut policy = AccentPolicy {
+                    accent_state: 3,
+                    accent_flags: 2,
+                    gradient_color: 0x33141008, // subtle dark glass tint (AABBGGRR)
+                    animation_id: 0,
+                };
+                let mut data = WindowCompositionAttribData {
+                    attrib: 0x13, // WCA_ACCENT_POLICY
+                    pv_data: &mut policy as *mut _ as *mut core::ffi::c_void,
+                    cb_data: core::mem::size_of::<AccentPolicy>(),
+                };
+                let _ = set_wca(hwnd, &mut data);
+            }
+        }
     }
 
     unsafe extern "system" fn wnd_proc(
@@ -384,6 +471,7 @@ mod windows_pill {
             let start = Instant::now();
             let mut msg: MSG = std::mem::zeroed();
             let mut was_visible = false;
+            let mut last_size: (i32, i32) = (0, 0);
 
             loop {
                 while PeekMessageW(&mut msg, null_mut(), 0, 0, PM_REMOVE) != 0 {
@@ -402,7 +490,7 @@ mod windows_pill {
                 }
 
                 let scale = snap.scale.clamp(0.75, 1.5);
-                let w = (224.0 * scale).round() as usize;
+                let w = (256.0 * scale).round() as usize;
                 let h = (42.0 * scale).round() as usize;
                 let screen_w = GetSystemMetrics(SM_CXSCREEN).max(640);
                 let x = match snap.position {
@@ -473,12 +561,16 @@ mod windows_pill {
                 ReleaseDC(null_mut(), screen_dc);
 
                 SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOACTIVATE | SWP_NOSIZE);
+                if last_size != (w as i32, h as i32) {
+                    apply_pill_glass_backdrop(hwnd, w as i32, h as i32);
+                    last_size = (w as i32, h as i32);
+                }
                 if !was_visible {
                     ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                     was_visible = true;
                 }
 
-                thread::sleep(Duration::from_millis(33));
+                thread::sleep(Duration::from_millis(16));
             }
         }
     }

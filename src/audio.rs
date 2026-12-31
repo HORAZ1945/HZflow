@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 pub const TARGET_SAMPLE_RATE: u32 = 16_000;
-const PEAK_HISTORY_LEN: usize = 40;
+const PEAK_HISTORY_LEN: usize = 32;
 
 pub struct AudioCapture {
     buffer: Arc<Mutex<Vec<f32>>>,
@@ -209,7 +209,7 @@ fn process_chunk(
         if p.len() >= PEAK_HISTORY_LEN {
             p.pop_front();
         }
-        p.push_back((peak_signed * 3.4).clamp(-1.0, 1.0));
+        p.push_back((peak_signed * 4.8).clamp(-1.0, 1.0));
     }
 
     let resampled = if src_rate == TARGET_SAMPLE_RATE || src_rate == 0 {

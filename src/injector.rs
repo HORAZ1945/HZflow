@@ -1,6 +1,5 @@
 use crate::config::OutputMode;
 use arboard::Clipboard;
-use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 use std::thread;
 use std::time::Duration;
 
@@ -15,56 +14,89 @@ fn is_ctrl_physically_down() -> bool {
     false
 }
 
-/// Safely delivers text via clipboard + Ctrl+V WITHOUT releasing a physically held Ctrl key!
-///
-/// Root cause fixed from v1.2.x:
-/// When the user physically held `Ctrl+Space` (or `Ctrl+S`, `Ctrl+D`, `Ctrl+A`, `Ctrl+K`)
-/// during live streaming dictation, sending `Key::Control, Direction::Release` broke Windows'
-/// held-Ctrl state and caused the OS to machine-gun repeat `space`/`s`/`d`/`a`/`k` into the app.
+/// Directly types UTF-16 Unicode text (Persian & English) into the active cursor
+/// using native Win32 `SendInput` (`KEYEVENTF_UNICODE`) — NEVER touches the clipboard!
+#[cfg(target_os = "windows")]
+fn type_unicode_direct(text: &str) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+        INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput,
+    };
+
+    // Wait briefly if Ctrl is still physically held so browsers like Opera GX don't treat
+    // incoming characters as Ctrl+key shortcuts.
+    for _ in 0..12 {
+        if !is_ctrl_physically_down() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+
+    let units: Vec<u16> = text.encode_utf16().collect();
+    if units.is_empty() {
+        return;
+    }
+
+    // Send in small chunks so Opera GX / Chromium text fields accept every character reliably
+    for chunk in units.chunks(32) {
+        let mut inputs: Vec<INPUT> = Vec::with_capacity(chunk.len() * 2);
+        for &u in chunk {
+            let down = INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: 0,
+                        wScan: u,
+                        dwFlags: KEYEVENTF_UNICODE,
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            };
+            let up = INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: 0,
+                        wScan: u,
+                        dwFlags: KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            };
+            inputs.push(down);
+            inputs.push(up);
+        }
+        unsafe {
+            SendInput(
+                inputs.len() as u32,
+                inputs.as_ptr(),
+                std::mem::size_of::<INPUT>() as i32,
+            );
+        }
+        thread::sleep(Duration::from_millis(6));
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+fn type_unicode_direct(_text: &str) {}
+
+/// Delivers dictated text directly into the active window (Opera GX, editors, chat apps, etc.)
+/// WITHOUT touching or overwriting the Windows clipboard unless CopyOnly mode is explicitly selected.
 pub fn deliver_text(text: &str, mode: OutputMode) -> Result<(), String> {
     if text.is_empty() || text.trim().is_empty() {
         return Ok(());
     }
 
-    let mut clipboard = Clipboard::new().map_err(|e| format!("Clipboard error: {e}"))?;
-
     if matches!(mode, OutputMode::CopyOnly) {
+        let mut clipboard = Clipboard::new().map_err(|e| format!("Clipboard error: {e}"))?;
         clipboard
             .set_text(text.to_string())
             .map_err(|e| format!("Clipboard write error: {e}"))?;
         return Ok(());
     }
 
-    let previous = if matches!(mode, OutputMode::AutoPastePreserveClipboard) {
-        clipboard.get_text().ok()
-    } else {
-        None
-    };
-
-    clipboard
-        .set_text(text.to_string())
-        .map_err(|e| format!("Clipboard write error: {e}"))?;
-
-    // Tiny settle time so the target app sees the new clipboard payload
-    thread::sleep(Duration::from_millis(32));
-
-    if let Ok(mut enigo) = Enigo::new(&Settings::default()) {
-        if is_ctrl_physically_down() {
-            // User is ALREADY holding Ctrl (e.g. Ctrl+Space / Ctrl+S / Ctrl+K):
-            // send ONLY 'v' so we never release their physical Ctrl modifier!
-            let _ = enigo.key(Key::Unicode('v'), Direction::Click);
-        } else {
-            let _ = enigo.key(Key::Control, Direction::Press);
-            let _ = enigo.key(Key::Unicode('v'), Direction::Click);
-            let _ = enigo.key(Key::Control, Direction::Release);
-        }
-    }
-
-    if let Some(prev) = previous {
-        thread::sleep(Duration::from_millis(120));
-        let _ = clipboard.set_text(prev);
-    }
-
+    type_unicode_direct(text);
     Ok(())
 }
 

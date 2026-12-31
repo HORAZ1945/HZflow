@@ -518,7 +518,7 @@ impl HZFlowApp {
             if !live.is_empty() {
                 for (i, slot) in peaks.iter_mut().enumerate() {
                     let src = (i * live.len()) / 32;
-                    *slot = live[src.min(live.len() - 1)];
+                    *slot = live[src.min(live.len() - 1)].clamp(-1.0, 1.0);
                 }
             } else {
                 let lvl = self.audio.live_level();
@@ -527,7 +527,7 @@ impl HZFlowApp {
         }
         let accent = self.config.theme.accent();
         self.pill.update(PillSnapshot {
-            visible: self.config.widget_always_visible,
+            visible: self.config.widget_always_visible || matches!(self.state, AppState::Listening | AppState::Transcribing),
             state: match self.state {
                 AppState::Idle => PillState::Idle,
                 AppState::Listening => PillState::Listening,
