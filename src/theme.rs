@@ -27,7 +27,7 @@ impl ThemeId {
 
     pub fn name_en(self) -> &'static str {
         match self {
-            Self::MidnightObsidian => "Midnight Obsidian",
+            Self::MidnightObsidian => "Hex Obsidian",
             Self::NeonPulse => "Neon Pulse",
             Self::EmeraldStudio => "Emerald Studio",
             Self::WarmAmber => "Warm Amber",
@@ -37,7 +37,7 @@ impl ThemeId {
 
     pub fn name_fa(self) -> &'static str {
         match self {
-            Self::MidnightObsidian => "تیره ابسیدین",
+            Self::MidnightObsidian => "تیره ابسیدین (Hex)",
             Self::NeonPulse => "نئون سایبری",
             Self::EmeraldStudio => "استودیو زمردی",
             Self::WarmAmber => "کهربایی گرم",
@@ -49,19 +49,19 @@ impl ThemeId {
         match self {
             Self::MidnightObsidian => ThemePalette {
                 is_dark: true,
-                bg: Color32::from_rgb(13, 15, 22),
-                sidebar: Color32::from_rgb(18, 21, 31),
-                card: Color32::from_rgb(24, 28, 41),
-                card_hover: Color32::from_rgb(31, 37, 54),
-                border: Color32::from_rgb(44, 52, 74),
-                text: Color32::from_rgb(236, 240, 248),
-                muted: Color32::from_rgb(148, 159, 184),
-                accent: Color32::from_rgb(99, 102, 241),
-                accent_glow: Color32::from_rgb(129, 140, 248),
+                bg: Color32::from_rgb(12, 12, 14),
+                sidebar: Color32::from_rgb(8, 8, 10),
+                card: Color32::from_rgb(20, 20, 24),
+                card_hover: Color32::from_rgb(29, 29, 35),
+                border: Color32::from_rgb(39, 39, 46),
+                text: Color32::from_rgb(244, 244, 246),
+                muted: Color32::from_rgb(142, 142, 154),
+                accent: Color32::from_rgb(228, 228, 236),
+                accent_glow: Color32::from_rgb(255, 255, 255),
                 success: Color32::from_rgb(52, 211, 153),
                 danger: Color32::from_rgb(248, 113, 113),
                 warning: Color32::from_rgb(251, 191, 36),
-                pill_bg: Color32::from_rgba_unmultiplied(15, 18, 28, 238),
+                pill_bg: Color32::from_rgba_unmultiplied(12, 12, 16, 214),
             },
             Self::NeonPulse => ThemePalette {
                 is_dark: true,
@@ -77,7 +77,7 @@ impl ThemeId {
                 success: Color32::from_rgb(45, 212, 191),
                 danger: Color32::from_rgb(251, 113, 133),
                 warning: Color32::from_rgb(250, 204, 21),
-                pill_bg: Color32::from_rgba_unmultiplied(17, 12, 34, 240),
+                pill_bg: Color32::from_rgba_unmultiplied(17, 12, 34, 216),
             },
             Self::EmeraldStudio => ThemePalette {
                 is_dark: true,
@@ -93,7 +93,7 @@ impl ThemeId {
                 success: Color32::from_rgb(74, 222, 128),
                 danger: Color32::from_rgb(248, 113, 113),
                 warning: Color32::from_rgb(251, 191, 36),
-                pill_bg: Color32::from_rgba_unmultiplied(12, 22, 20, 240),
+                pill_bg: Color32::from_rgba_unmultiplied(12, 22, 20, 216),
             },
             Self::WarmAmber => ThemePalette {
                 is_dark: true,
@@ -109,7 +109,7 @@ impl ThemeId {
                 success: Color32::from_rgb(74, 222, 128),
                 danger: Color32::from_rgb(248, 113, 113),
                 warning: Color32::from_rgb(253, 224, 71),
-                pill_bg: Color32::from_rgba_unmultiplied(24, 19, 15, 240),
+                pill_bg: Color32::from_rgba_unmultiplied(24, 19, 15, 216),
             },
             Self::CleanDaylight => ThemePalette {
                 is_dark: false,
@@ -125,7 +125,7 @@ impl ThemeId {
                 success: Color32::from_rgb(16, 163, 114),
                 danger: Color32::from_rgb(220, 38, 38),
                 warning: Color32::from_rgb(217, 119, 6),
-                pill_bg: Color32::from_rgba_unmultiplied(255, 255, 255, 242),
+                pill_bg: Color32::from_rgba_unmultiplied(245, 247, 252, 224),
             },
         }
     }
@@ -161,35 +161,41 @@ impl ThemePalette {
         visuals.window_fill = self.card;
         visuals.extreme_bg_color = self.sidebar;
         visuals.faint_bg_color = self.card;
-        visuals.window_rounding = Rounding::same(14.0);
-        visuals.menu_rounding = Rounding::same(10.0);
+        visuals.window_rounding = Rounding::same(12.0);
+        visuals.menu_rounding = Rounding::same(8.0);
 
         visuals.widgets.noninteractive.bg_fill = self.card;
         visuals.widgets.noninteractive.weak_bg_fill = self.card;
         visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, self.border);
         visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, self.text);
-        visuals.widgets.noninteractive.rounding = Rounding::same(10.0);
+        visuals.widgets.noninteractive.rounding = Rounding::same(8.0);
 
         visuals.widgets.inactive.bg_fill = self.card;
         visuals.widgets.inactive.weak_bg_fill = self.card;
         visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, self.border);
         visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, self.text);
-        visuals.widgets.inactive.rounding = Rounding::same(10.0);
+        visuals.widgets.inactive.rounding = Rounding::same(8.0);
 
         visuals.widgets.hovered.bg_fill = self.card_hover;
         visuals.widgets.hovered.weak_bg_fill = self.card_hover;
-        visuals.widgets.hovered.bg_stroke = Stroke::new(1.2, self.accent);
-        visuals.widgets.hovered.fg_stroke = Stroke::new(1.2, self.text);
-        visuals.widgets.hovered.rounding = Rounding::same(10.0);
+        visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, self.accent);
+        visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, self.text);
+        visuals.widgets.hovered.rounding = Rounding::same(8.0);
+
+        let active_fg = if self.is_dark && self.accent.r() > 200 && self.accent.g() > 200 {
+            Color32::from_rgb(12, 12, 14)
+        } else {
+            Color32::WHITE
+        };
 
         visuals.widgets.active.bg_fill = self.accent;
         visuals.widgets.active.weak_bg_fill = self.accent;
-        visuals.widgets.active.bg_stroke = Stroke::new(1.2, self.accent_glow);
-        visuals.widgets.active.fg_stroke = Stroke::new(1.2, Color32::WHITE);
-        visuals.widgets.active.rounding = Rounding::same(10.0);
+        visuals.widgets.active.bg_stroke = Stroke::new(1.0, self.accent_glow);
+        visuals.widgets.active.fg_stroke = Stroke::new(1.2, active_fg);
+        visuals.widgets.active.rounding = Rounding::same(8.0);
 
         visuals.selection.bg_fill = self.accent;
-        visuals.selection.stroke = Stroke::new(1.0, Color32::WHITE);
+        visuals.selection.stroke = Stroke::new(1.0, active_fg);
 
         ctx.set_visuals(visuals);
     }
