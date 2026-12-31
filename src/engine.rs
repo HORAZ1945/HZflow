@@ -353,11 +353,11 @@ unsafe fn drain_segments(
     out: &mut Vec<String>,
 ) {
     loop {
-        let ptr = file_next(ctx);
+        let ptr = unsafe { file_next(ctx) };
         if ptr.is_null() {
             break;
         }
-        let raw = CStr::from_ptr(ptr).to_string_lossy();
+        let raw = unsafe { CStr::from_ptr(ptr) }.to_string_lossy();
         extract_json_texts(&raw, out);
     }
 }

@@ -1275,8 +1275,9 @@ impl App for HZFlowApp {
 
         // Rich multi-orb mesh backdrop so rust-glass optical bevels bend real color!
         if let Some(wp) = self.wallpaper_id {
+            let screen = ctx.screen;
             ctx.background().image(
-                ctx.screen,
+                screen,
                 0.0,
                 wp,
                 rect(0.0, 0.0, 1.0, 1.0),
