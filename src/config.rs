@@ -6,13 +6,13 @@ use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum UiLanguage {
-    Persian,
     English,
+    Persian,
 }
 
 impl Default for UiLanguage {
     fn default() -> Self {
-        Self::Persian
+        Self::English
     }
 }
 
@@ -149,10 +149,10 @@ pub struct AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
-            ui_language: UiLanguage::Persian,
+            ui_language: UiLanguage::English,
             theme: ThemeId::MidnightObsidian,
             model: ModelChoice::EnFa,
-            recognition_lang: "fa".to_string(),
+            recognition_lang: "auto".to_string(),
             mic_device: None,
             mic_gain: 1.0,
             vad_threshold: 0.45,
@@ -162,7 +162,7 @@ impl Default for AppConfig {
             widget_always_visible: true,
             widget_position: WidgetPosition::TopCenter,
             widget_scale: 1.0,
-            widget_opacity: 0.96,
+            widget_opacity: 0.94,
             sound_cues: true,
             launch_on_startup: false,
             listener_enabled: true,
