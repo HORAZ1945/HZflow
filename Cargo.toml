@@ -1,6 +1,6 @@
 [package]
 name = "hzflow"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 authors = ["HZFlow Contributors"]
 description = "Offline Persian & English Push-to-Talk Speech-to-Text studio powered by TinyASR"
@@ -21,13 +21,14 @@ chrono = { version = "0.4", features = ["serde"] }
 parking_lot = "0.12"
 crossbeam-channel = "0.5"
 open = "5.3"
+tray-icon = "0.19"
 
 [profile.release]
 opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
-panic = "abort"
+panic = "unwind"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [
