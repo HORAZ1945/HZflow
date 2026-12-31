@@ -4,28 +4,18 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum UiLanguage {
+    #[default]
     English,
     Persian,
 }
 
-impl Default for UiLanguage {
-    fn default() -> Self {
-        Self::English
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum ModelChoice {
+    #[default]
     EnFa,
     Fa,
-}
-
-impl Default for ModelChoice {
-    fn default() -> Self {
-        Self::EnFa
-    }
 }
 
 impl ModelChoice {
@@ -51,19 +41,14 @@ impl ModelChoice {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum HotkeyPreset {
+    #[default]
     CtrlSpace,
     AltSpace,
     CtrlShiftSpace,
     F8,
     RightAlt,
-}
-
-impl Default for HotkeyPreset {
-    fn default() -> Self {
-        Self::CtrlSpace
-    }
 }
 
 impl HotkeyPreset {
@@ -86,43 +71,28 @@ impl HotkeyPreset {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum HotkeyMode {
     PushToTalk,
     Toggle,
+    #[default]
     Both,
 }
 
-impl Default for HotkeyMode {
-    fn default() -> Self {
-        Self::Both
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum OutputMode {
     AutoPaste,
+    #[default]
     AutoPastePreserveClipboard,
     CopyOnly,
 }
 
-impl Default for OutputMode {
-    fn default() -> Self {
-        Self::AutoPastePreserveClipboard
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum WidgetPosition {
+    #[default]
     TopCenter,
     TopLeft,
     TopRight,
-}
-
-impl Default for WidgetPosition {
-    fn default() -> Self {
-        Self::TopCenter
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -136,6 +106,7 @@ pub struct AppConfig {
     pub mic_gain: f32,
     pub vad_threshold: f32,
     pub hotkey: HotkeyPreset,
+    pub custom_hotkey: Option<String>,
     pub hotkey_mode: HotkeyMode,
     pub output_mode: OutputMode,
     pub widget_always_visible: bool,
@@ -145,44 +116,52 @@ pub struct AppConfig {
     pub sound_cues: bool,
     pub launch_on_startup: bool,
     pub listener_enabled: bool,
-    /// Liquid Glass starts OFF by default until the user accepts the centered first-run prompt.
-    pub liquid_glass_enabled: bool,
-    pub liquid_glass_prompt_seen: bool,
-    /// Stream recognized words live while holding the hotkey.
+    pub liquid_glass: bool,
+    pub glass_prompt_seen: bool,
+    pub glass_tint: f32,
+    pub reduce_motion: bool,
     pub live_typing: bool,
-    /// Lightweight speech clarity DSP filter (80 Hz high-pass + auto clarity boost).
-    pub audio_dsp_enabled: bool,
+    pub dsp_enabled: bool,
 }
 
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
             ui_language: UiLanguage::English,
-            theme: ThemeId::MidnightObsidian,
+            theme: ThemeId::ObsidianAura,
             model: ModelChoice::EnFa,
             recognition_lang: "auto".to_string(),
             mic_device: None,
             mic_gain: 1.0,
             vad_threshold: 0.45,
             hotkey: HotkeyPreset::CtrlSpace,
+            custom_hotkey: None,
             hotkey_mode: HotkeyMode::Both,
             output_mode: OutputMode::AutoPastePreserveClipboard,
             widget_always_visible: true,
             widget_position: WidgetPosition::TopCenter,
             widget_scale: 1.0,
-            widget_opacity: 0.94,
+            widget_opacity: 0.92,
             sound_cues: true,
             launch_on_startup: false,
             listener_enabled: true,
-            liquid_glass_enabled: false,
-            liquid_glass_prompt_seen: false,
+            liquid_glass: false,
+            glass_prompt_seen: false,
+            glass_tint: 0.38,
+            reduce_motion: false,
             live_typing: true,
-            audio_dsp_enabled: true,
+            dsp_enabled: true,
         }
     }
 }
 
 impl AppConfig {
+    pub fn active_hotkey_label(&self) -> String {
+        self.custom_hotkey
+            .clone()
+            .unwrap_or_else(|| self.hotkey.label().to_string())
+    }
+
     pub fn config_path() -> PathBuf {
         if let Some(proj) = ProjectDirs::from("com", "hzflow", "HZFlow") {
             proj.config_dir().join("config.json")

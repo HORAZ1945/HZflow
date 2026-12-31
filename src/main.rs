@@ -4,41 +4,32 @@ mod app;
 mod audio;
 mod config;
 mod engine;
-mod glass;
 mod hotkey;
 mod i18n;
 mod injector;
-mod rtl;
 mod theme;
 mod tray;
 mod widget;
 
-use eframe::egui;
+use rust_glass::{Color, Options, WindowIcon, run};
 
-fn main() -> eframe::Result<()> {
+fn main() -> Result<(), String> {
     let icon_rgba = widget::build_app_icon_rgba(64);
-    let icon_data = egui::IconData {
-        rgba: icon_rgba,
-        width: 64,
-        height: 64,
+    let options = Options {
+        title: "HZFlow — Liquid Glass Voice Studio".to_string(),
+        size: (1060.0, 720.0),
+        min_size: Some((860.0, 580.0)),
+        vsync: true,
+        low_power: true,
+        visible: true,
+        icon: Some(WindowIcon {
+            width: 64,
+            height: 64,
+            rgba: icon_rgba,
+        }),
+        title_bar_follows_theme: true,
+        title_bar_colors: Some([Color::hex(0xE8EFF8), Color::hex(0x0B0F1A)]),
     };
 
-    // Borderless + transparent viewport so our custom Liquid Glass titlebar (–, □, ×)
-    // and full window surface seamlessly share Windows Acrylic / Blur vibrancy.
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("HZFlow — Offline Voice Studio")
-            .with_inner_size([960.0, 660.0])
-            .with_min_inner_size([780.0, 540.0])
-            .with_transparent(true)
-            .with_decorations(false)
-            .with_icon(std::sync::Arc::new(icon_data)),
-        ..Default::default()
-    };
-
-    eframe::run_native(
-        "HZFlow",
-        options,
-        Box::new(|cc| Ok(Box::new(app::HZFlowApp::new(cc)))),
-    )
+    run(options, app::HZFlowApp::new())
 }
