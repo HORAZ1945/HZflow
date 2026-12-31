@@ -11,6 +11,8 @@ use crate::widget::{FloatingPillHandle, PillSnapshot, PillState};
 use chrono::Local;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use rust_glass::prelude::*;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -85,7 +87,7 @@ fn newly_added_suffix(already: &str, full: &str) -> Option<String> {
 
 fn card_or_glass<R>(ui: &mut Ui, liquid_glass: bool, f: impl FnOnce(&mut Ui) -> R) -> R {
     if liquid_glass {
-        let mat = ui.ctx.theme.thick;
+        let mat = ui.ctx.theme.regular;
         ui.glass_panel(mat, f)
     } else {
         ui.card(f)
@@ -94,6 +96,7 @@ fn card_or_glass<R>(ui: &mut Ui, liquid_glass: bool, f: impl FnOnce(&mut Ui) -> 
 
 fn spawn_asr_worker(
     initial_model: ModelChoice,
+    stream_busy: Arc<AtomicBool>,
 ) -> (Sender<WorkerCommand>, Receiver<WorkerEvent>) {
     let (cmd_tx, cmd_rx) = unbounded::<WorkerCommand>();
     let (evt_tx, evt_rx) = unbounded::<WorkerEvent>();
@@ -138,10 +141,8 @@ fn spawn_asr_worker(
                     dsp,
                 } => {
                     let pcm = if dsp { enhance_speech(&samples) } else { samples };
-                    if pcm.len() < 4_000 {
-                        continue;
-                    }
-                    if let Ok(out) = engine.transcribe(&pcm, &lang)
+                    if pcm.len() >= 4_000
+                        && let Ok(out) = engine.transcribe(&pcm, &lang)
                         && !out.text.trim().is_empty()
                     {
                         let _ = evt_tx.send(WorkerEvent::StreamChunk {
@@ -150,6 +151,7 @@ fn spawn_asr_worker(
                             detected_lang: out.detected_lang,
                         });
                     }
+                    stream_busy.store(false, Ordering::Release);
                 }
                 WorkerCommand::Transcribe {
                     gen_id,
@@ -189,6 +191,7 @@ pub struct HZFlowApp {
 
     cmd_tx: Sender<WorkerCommand>,
     evt_rx: Receiver<WorkerEvent>,
+    stream_busy: Arc<AtomicBool>,
 
     engine_available: bool,
     lid_available: bool,
@@ -210,7 +213,8 @@ impl HZFlowApp {
         let audio = AudioCapture::new(config.mic_gain);
         let hotkey = HotkeyListener::new(config.hotkey, config.custom_hotkey.as_deref());
         let tray = SystemTray::new();
-        let (cmd_tx, evt_rx) = spawn_asr_worker(config.model);
+        let stream_busy = Arc::new(AtomicBool::new(false));
+        let (cmd_tx, evt_rx) = spawn_asr_worker(config.model, Arc::clone(&stream_busy));
         let devices = AudioCapture::list_input_devices();
         let accent = config.theme.accent();
         let pill = FloatingPillHandle::spawn(PillSnapshot {
@@ -245,6 +249,7 @@ impl HZFlowApp {
             pill,
             cmd_tx,
             evt_rx,
+            stream_busy,
             engine_available: false,
             lid_available: false,
             engine_status: "Loading TinyASR...".to_string(),
@@ -388,14 +393,16 @@ impl HZFlowApp {
             }
         }
 
-        // 3. Live streaming dictation tick (~480ms cadence)
+        // 3. Live streaming dictation tick (non-blocking: skips if worker is still decoding to prevent English/FA stutter)
         if self.state == AppState::Listening
             && self.config.live_typing
-            && self.last_stream_tick.elapsed() >= Duration::from_millis(480)
+            && self.last_stream_tick.elapsed() >= Duration::from_millis(550)
+            && !self.stream_busy.load(Ordering::Acquire)
         {
             self.last_stream_tick = Instant::now();
             let snap = self.audio.snapshot();
-            if snap.len() >= 8_000 {
+            if snap.len() >= 9_600 {
+                self.stream_busy.store(true, Ordering::Release);
                 let _ = self.cmd_tx.send(WorkerCommand::StreamTranscribe {
                     gen_id: self.session_gen,
                     samples: snap,
@@ -1322,7 +1329,7 @@ impl App for HZFlowApp {
         // Sidebar as a true rust-glass Panel
         let mut sel = self.nav_index;
         let sidebar_mat = if self.config.liquid_glass {
-            ctx.theme.thick
+            ctx.theme.clear
         } else {
             ctx.theme.regular
         };
@@ -1342,7 +1349,7 @@ impl App for HZFlowApp {
         let hk_badge = self.config.active_hotkey_label();
 
         Panel::new("hz_sidebar", sidebar_rect)
-            .corner(Corner::Radius(24.0))
+            .corner(Corner::Radius(32.0))
             .material(sidebar_mat)
             .padding(14.0)
             .show(ctx, |ui| {
