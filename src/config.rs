@@ -121,6 +121,7 @@ pub struct AppConfig {
     pub glass_tint: f32,
     pub reduce_motion: bool,
     pub live_typing: bool,
+    pub spell_fix: bool,
     pub dsp_enabled: bool,
 }
 
@@ -128,7 +129,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             ui_language: UiLanguage::English,
-            theme: ThemeId::ObsidianAura,
+            theme: ThemeId::EmberNoir,
             model: ModelChoice::EnFa,
             recognition_lang: "auto".to_string(),
             mic_device: None,
@@ -150,6 +151,7 @@ impl Default for AppConfig {
             glass_tint: 0.18,
             reduce_motion: false,
             live_typing: true,
+            spell_fix: true,
             dsp_enabled: true,
         }
     }

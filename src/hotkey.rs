@@ -46,13 +46,15 @@ impl HotkeyListener {
             return Err("Global hotkey manager unavailable".to_string());
         };
 
-        if let Some(old) = self.active.take() {
-            let _ = manager.unregister(old);
+        if self.active == Some(hk) {
+            return Ok(());
         }
-
         manager
             .register(hk)
             .map_err(|e| format!("Failed to register {label}: {e}"))?;
+        if let Some(old) = self.active.take() {
+            let _ = manager.unregister(old);
+        }
         self.active = Some(hk);
         self.is_held = false;
         Ok(())
@@ -177,4 +179,50 @@ pub fn parse_hotkey_label(label: &str) -> Option<HotKey> {
     let c = code?;
     let opt_mods = if mods.is_empty() { None } else { Some(mods) };
     Some(HotKey::new(opt_mods, c))
+}
+
+/// The shortcut held right now, such as "Ctrl+Shift+D". "Esc" means cancel.
+#[cfg(target_os = "windows")]
+pub fn held_combo() -> Option<String> {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    let down = |vk: i32| unsafe { GetAsyncKeyState(vk) } < 0;
+    if down(0x1B) {
+        return Some("Esc".to_string());
+    }
+    let named = [
+        (0x20, "Space"), (0x0D, "Enter"), (0x09, "Tab"), (0x2D, "Insert"), (0x2E, "Delete"),
+        (0x24, "Home"), (0x23, "End"), (0x21, "PageUp"), (0x22, "PageDown"),
+    ];
+    let f_key = (1..=12).find(|n| down(0x6F + n)).map(|n| format!("F{n}"));
+    let is_f = f_key.is_some();
+    let key = f_key
+        .or_else(|| named.iter().find(|(vk, _)| down(*vk)).map(|(_, n)| n.to_string()))
+        .or_else(|| {
+            (0x30..=0x39)
+                .chain(0x41..=0x5A)
+                .find(|vk| down(*vk))
+                .map(|vk| char::from(vk as u8).to_string())
+        })?;
+    let mut parts: Vec<String> = Vec::new();
+    for (pressed, name) in [
+        (down(0x11), "Ctrl"),
+        (down(0x12), "Alt"),
+        (down(0x10), "Shift"),
+        (down(0x5B) || down(0x5C), "Win"),
+    ] {
+        if pressed {
+            parts.push(name.to_string());
+        }
+    }
+    // A bare letter would hijack normal typing; only F-keys may stand alone.
+    if parts.is_empty() && !is_f {
+        return None;
+    }
+    parts.push(key);
+    Some(parts.join("+"))
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn held_combo() -> Option<String> {
+    None
 }

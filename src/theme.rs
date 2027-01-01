@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum ThemeId {
     #[default]
+    EmberNoir,
     ObsidianAura,
     NeonPulse,
     EmeraldStudio,
@@ -13,6 +14,7 @@ pub enum ThemeId {
 
 impl ThemeId {
     pub const ALL: &'static [ThemeId] = &[
+        ThemeId::EmberNoir,
         ThemeId::ObsidianAura,
         ThemeId::NeonPulse,
         ThemeId::EmeraldStudio,
@@ -22,6 +24,7 @@ impl ThemeId {
 
     pub fn name_en(self) -> &'static str {
         match self {
+            Self::EmberNoir => "Orange & Black",
             Self::ObsidianAura => "Obsidian Aura",
             Self::NeonPulse => "Neon Pulse",
             Self::EmeraldStudio => "Emerald Studio",
@@ -32,6 +35,7 @@ impl ThemeId {
 
     pub fn name_fa(self) -> &'static str {
         match self {
+            Self::EmberNoir => "نارنجی و سیاه",
             Self::ObsidianAura => "آبسیدین",
             Self::NeonPulse => "نئون پالس",
             Self::EmeraldStudio => "زمرد",
@@ -46,6 +50,7 @@ impl ThemeId {
 
     pub fn accent(self) -> Color {
         match self {
+            Self::EmberNoir => Color::hex(0xFF6B00),
             Self::ObsidianAura => Color::hex(0x4F9CFF),
             Self::NeonPulse => Color::hex(0xA855F7),
             Self::EmeraldStudio => Color::hex(0x10B981),
@@ -67,6 +72,15 @@ impl ThemeId {
     /// bevels bend genuine, vivid light instead of flat gray.
     pub fn build_wallpaper_rgba(self, w: u32, h: u32) -> Vec<u8> {
         let (base, orbs): ([f32; 3], [([f32; 2], f32, [f32; 3]); 4]) = match self {
+            Self::EmberNoir => (
+                [0.020, 0.016, 0.016],
+                [
+                    ([0.18, 0.28], 0.60, [1.00, 0.42, 0.00]),
+                    ([0.84, 0.30], 0.50, [0.80, 0.24, 0.02]),
+                    ([0.70, 0.84], 0.52, [1.00, 0.55, 0.10]),
+                    ([0.24, 0.84], 0.46, [0.40, 0.14, 0.02]),
+                ],
+            ),
             Self::ObsidianAura => (
                 [0.02, 0.03, 0.067],
                 [

@@ -4,19 +4,23 @@ mod app;
 mod audio;
 mod config;
 mod engine;
+mod glass_win;
 mod hotkey;
 mod i18n;
 mod injector;
+mod spell;
 mod theme;
 mod tray;
 mod widget;
 
 use rust_glass::{Color, Options, WindowIcon, run};
 
+pub const WINDOW_TITLE: &str = "HZFlow — Liquid Glass Voice Studio";
+
 fn main() -> Result<(), String> {
     let icon_rgba = widget::build_app_icon_rgba(64);
     let options = Options {
-        title: "HZFlow — Liquid Glass Voice Studio".to_string(),
+        title: WINDOW_TITLE.to_string(),
         size: (1060.0, 720.0),
         min_size: Some((860.0, 580.0)),
         vsync: true,

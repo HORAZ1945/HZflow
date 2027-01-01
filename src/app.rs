@@ -11,6 +11,11 @@ use crate::widget::{FloatingPillHandle, PillSnapshot, PillState};
 use chrono::Local;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 use rust_glass::prelude::*;
+
+use crate::glass_win;
+use crate::spell;
+
+const TITLE_H: f32 = 32.0;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -173,6 +178,9 @@ fn spawn_asr_worker(
 }
 
 pub struct HZFlowApp {
+    cloaked: bool,
+    desktop: Option<ImageId>,
+    last_capture: Option<std::time::Instant>,
     config: AppConfig,
     nav_index: usize,
     state: AppState,
@@ -205,6 +213,7 @@ pub struct HZFlowApp {
     wallpaper_theme: Option<ThemeId>,
     shortcut_notice: Option<String>,
     custom_hotkey_draft: String,
+    recording_hotkey: Option<Instant>,
 }
 
 impl HZFlowApp {
@@ -233,6 +242,9 @@ impl HZFlowApp {
         let custom_hotkey_draft = config.active_hotkey_label();
 
         Self {
+            cloaked: false,
+            desktop: None,
+            last_capture: None,
             config,
             nav_index: 0,
             state: AppState::Idle,
@@ -261,6 +273,7 @@ impl HZFlowApp {
             wallpaper_theme: None,
             shortcut_notice: None,
             custom_hotkey_draft,
+            recording_hotkey: None,
         }
     }
 
@@ -275,6 +288,64 @@ impl HZFlowApp {
         self.wallpaper_theme = Some(self.config.theme);
     }
 
+    fn set_cloaked(&mut self, on: bool) {
+        self.cloaked = on;
+        glass_win::cloak(on);
+    }
+
+    /// The live desktop behind the window; the theme wallpaper until the first capture.
+    fn draw_backdrop(&mut self, ctx: &mut Context) {
+        glass_win::prepare();
+        if self.cloaked && glass_win::is_foreground() {
+            self.set_cloaked(false); // chosen from the taskbar or Alt+Tab
+        }
+        let due = self.last_capture.is_none_or(|t| t.elapsed().as_millis() >= 66);
+        if !self.cloaked && self.config.liquid_glass && due {
+            self.last_capture = Some(std::time::Instant::now());
+            if let Some((w, h, px)) = glass_win::capture() {
+                if let Some(old) = self.desktop.replace(ctx.add_image(w, h, px)) {
+                    ctx.remove_image(old);
+                }
+            }
+        }
+        let live = self.desktop.filter(|_| self.config.liquid_glass);
+        if let Some(id) = live.or(self.wallpaper_id) {
+            let screen = ctx.screen;
+            ctx.background().image(screen, 0.0, id, rect(0.0, 0.0, 1.0, 1.0), Color::WHITE);
+        }
+        ctx.request_repaint();
+    }
+
+    /// Close, minimize and maximize buttons plus the drag strip.
+    fn draw_title_buttons(&mut self, ctx: &mut Context) {
+        let (origin, width) = (ctx.screen.min, ctx.screen.width());
+        let colors = [Color::hex(0xFF5F57), Color::hex(0xFEBC2E), Color::hex(0x28C840)];
+        let mut hit = None;
+        for (i, color) in colors.into_iter().enumerate() {
+            let x = origin.x + 18.0 + i as f32 * 24.0;
+            let r = rect(x, origin.y + 9.0, 14.0, 14.0);
+            ctx.background().fill(r, 7.0, color);
+            if ctx.input.pointer.is_some_and(|p| {
+                p.x >= r.min.x && p.x <= r.max.x && p.y >= r.min.y && p.y <= r.max.y
+            }) {
+                hit = Some(i);
+            }
+        }
+        if !ctx.input.pressed {
+            return;
+        }
+        match hit {
+            Some(0) | Some(1) => self.set_cloaked(true),
+            Some(_) => glass_win::toggle_maximize(),
+            None => {
+                let p = ctx.input.pointer;
+                if p.is_some_and(|p| p.y - origin.y < TITLE_H - 4.0 && p.y - origin.y > 4.0 && p.x - origin.x < width) {
+                    glass_win::drag();
+                }
+            }
+        }
+    }
+
     fn apply_theme(&self, ctx: &mut Context) {
         self.config.theme.apply_to(
             &mut ctx.theme,
@@ -285,7 +356,10 @@ impl HZFlowApp {
     }
 
     fn start_listening(&mut self) {
-        if self.state == AppState::Listening || !self.config.listener_enabled {
+        if self.state == AppState::Listening
+            || !self.config.listener_enabled
+            || self.recording_hotkey.is_some()
+        {
             return;
         }
         self.session_gen = self.session_gen.wrapping_add(1);
@@ -332,7 +406,7 @@ impl HZFlowApp {
         // 1. System tray actions
         while let Some(action) = self.tray.poll() {
             match action {
-                TrayAction::OpenWindow => ctx.show_window(),
+                TrayAction::OpenWindow => self.set_cloaked(false),
                 TrayAction::ToggleListener => {
                     self.config.listener_enabled = !self.config.listener_enabled;
                     if !self.config.listener_enabled && self.state == AppState::Listening {
@@ -393,25 +467,6 @@ impl HZFlowApp {
             }
         }
 
-        // 3. Live streaming dictation tick (non-blocking: skips if worker is still decoding to prevent English/FA stutter)
-        if self.state == AppState::Listening
-            && self.config.live_typing
-            && self.last_stream_tick.elapsed() >= Duration::from_millis(550)
-            && !self.stream_busy.load(Ordering::Acquire)
-        {
-            self.last_stream_tick = Instant::now();
-            let snap = self.audio.snapshot();
-            if snap.len() >= 9_600 {
-                self.stream_busy.store(true, Ordering::Release);
-                let _ = self.cmd_tx.send(WorkerCommand::StreamTranscribe {
-                    gen_id: self.session_gen,
-                    samples: snap,
-                    lang: self.config.recognition_lang.clone(),
-                    dsp: self.config.dsp_enabled,
-                });
-            }
-        }
-
         // 4. Watchdog timeout (12s) so Transcribing never gets stuck
         if self.state == AppState::Transcribing
             && let Some(since) = self.processing_since
@@ -444,24 +499,7 @@ impl HZFlowApp {
                     self.lid_available = lid_available;
                     self.engine_status = message;
                 }
-                WorkerEvent::StreamChunk {
-                    gen_id,
-                    full_text,
-                    detected_lang,
-                } => {
-                    if gen_id == self.session_gen && self.state == AppState::Listening {
-                        if !detected_lang.is_empty() {
-                            self.last_detected_lang = Some(detected_lang.to_uppercase());
-                        }
-                        if let Some(delta) = newly_added_suffix(&self.streamed_text, &full_text) {
-                            let mode = self.config.output_mode;
-                            thread::spawn(move || {
-                                let _ = deliver_text(&delta, mode);
-                            });
-                            self.streamed_text = full_text;
-                        }
-                    }
-                }
+                WorkerEvent::StreamChunk { .. } => {}
                 WorkerEvent::TranscriptionDone { gen_id, result } => {
                     self.processing_since = None;
                     match result {
@@ -470,15 +508,9 @@ impl HZFlowApp {
                                 self.last_detected_lang = Some(detected_lang.to_uppercase());
                             }
                             if gen_id == self.session_gen && !text.trim().is_empty() {
-                                let to_paste = if self.config.live_typing
-                                    && !self.streamed_text.trim().is_empty()
-                                {
-                                    newly_added_suffix(&self.streamed_text, &text)
-                                        .unwrap_or_default()
-                                } else {
-                                    text.clone()
-                                };
+                                let to_paste = text.clone();
                                 if !to_paste.trim().is_empty() {
+                                    let to_paste = if self.config.spell_fix { spell::fix(&to_paste) } else { to_paste };
                                     let mode = self.config.output_mode;
                                     thread::spawn(move || {
                                         let _ = deliver_text(&to_paste, mode);
@@ -488,7 +520,7 @@ impl HZFlowApp {
                                     0,
                                     HistoryItem {
                                         timestamp: Local::now().format("%H:%M:%S").to_string(),
-                                        text,
+                                        text: if self.config.spell_fix { spell::fix(&text) } else { text },
                                         lang: detected_lang.to_uppercase(),
                                     },
                                 );
@@ -731,9 +763,9 @@ impl HZFlowApp {
             "Voice & Engine"
         });
         ui.caption(if is_fa {
-            "تنظیمات مدل آفلاین TinyASR، میکروفون و تایپ زنده"
+            "تنظیمات مدل آفلاین TinyASR، و میکروفون"
         } else {
-            "Offline TinyASR model, microphone, and live streaming controls"
+            "Offline TinyASR model, and microphone settings"
         });
         ui.space(6.0);
 
@@ -747,7 +779,6 @@ impl HZFlowApp {
             "en" => 2usize,
             _ => 0usize,
         };
-        let mut live_typing = self.config.live_typing;
         let mut dsp_enabled = self.config.dsp_enabled;
         let mut mic_gain = self.config.mic_gain;
         let mut out_idx = match self.config.output_mode {
@@ -788,18 +819,15 @@ impl HZFlowApp {
 
             ui.separator();
 
-            SettingsRow::new(if is_fa {
-                "تایپ زنده (Live Streaming)"
-            } else {
-                "Live Streaming Typing"
-            })
-            .icon(Icon::Flash, Color::GREEN)
-            .show(ui, |ui| {
-                if ui.add(Toggle::new(&mut live_typing)).changed() {
-                    self.config.live_typing = live_typing;
-                    self.config.save();
-                }
-            });
+            SettingsRow::new(if is_fa { "تصحیح غلط املایی" } else { "Fix Small Typos" })
+                .icon(Icon::Keyboard, Color::GREEN)
+                .show(ui, |ui| {
+                    let mut spell_fix = self.config.spell_fix;
+                    if ui.add(Toggle::new(&mut spell_fix)).changed() {
+                        self.config.spell_fix = spell_fix;
+                        self.config.save();
+                    }
+                });
 
             ui.separator();
 
@@ -965,6 +993,16 @@ impl HZFlowApp {
                 }
             });
 
+            let rec = match (self.recording_hotkey.is_some(), is_fa) {
+                (true, true) => "کلیدها را بزنید… (Esc: لغو)",
+                (true, false) => "Press keys… (Esc cancels)",
+                (false, true) => "ضبط میانبر دلخواه",
+                (false, false) => "Record custom shortcut",
+            };
+            if ui.button(rec).clicked() && self.recording_hotkey.is_none() {
+                self.recording_hotkey = Some(Instant::now());
+            }
+
             ui.separator();
             ui.caption(&format!(
                 "{} {active_label}",
@@ -992,6 +1030,29 @@ impl HZFlowApp {
                     self.shortcut_notice = Some(e);
                 }
             }
+        }
+    }
+
+    fn poll_hotkey_recording(&mut self) {
+        let Some(since) = self.recording_hotkey else {
+            return;
+        };
+        let combo = crate::hotkey::held_combo();
+        if combo.is_none() && since.elapsed() < Duration::from_secs(8) {
+            return;
+        }
+        self.recording_hotkey = None;
+        let Some(label) = combo.filter(|c| c != "Esc") else {
+            return;
+        };
+        match self.hotkey.register_label(&label) {
+            Ok(()) => {
+                self.config.custom_hotkey = Some(label.clone());
+                self.custom_hotkey_draft = label.clone();
+                self.shortcut_notice = Some(format!("Registered {label}"));
+                self.config.save();
+            }
+            Err(e) => self.shortcut_notice = Some(e),
         }
     }
 
@@ -1264,6 +1325,7 @@ impl App for HZFlowApp {
     }
 
     fn images_lost(&mut self, ctx: &mut Context) {
+        self.desktop = None;
         self.wallpaper_id = None;
         self.wallpaper_theme = None;
         self.ensure_wallpaper(ctx);
@@ -1271,40 +1333,32 @@ impl App for HZFlowApp {
 
     fn close_requested(&mut self, ctx: &mut Context) -> bool {
         // Minimize cleanly to Windows System Tray so hotkey + floating pill stay alive!
-        ctx.hide_window();
+        self.set_cloaked(true);
         false
     }
 
     fn update(&mut self, ctx: &mut Context, _info: &FrameInfo) {
+        self.poll_hotkey_recording();
         self.poll_background(ctx);
         self.apply_theme(ctx);
         self.ensure_wallpaper(ctx);
 
-        // Rich multi-orb mesh backdrop so rust-glass optical bevels bend real color!
-        if let Some(wp) = self.wallpaper_id {
-            let screen = ctx.screen;
-            ctx.background().image(
-                screen,
-                0.0,
-                wp,
-                rect(0.0, 0.0, 1.0, 1.0),
-                Color::WHITE,
-            );
-        }
+        self.draw_backdrop(ctx);
+        self.draw_title_buttons(ctx);
 
         let pad = 18.0;
         let sidebar_w = 216.0;
         let sidebar_rect = rect(
             ctx.screen.min.x + pad,
-            ctx.screen.min.y + pad,
+            ctx.screen.min.y + TITLE_H,
             sidebar_w,
-            (ctx.screen.height() - pad * 2.0).max(200.0),
+            (ctx.screen.height() - TITLE_H - pad).max(200.0),
         );
         let main_rect = rect(
             sidebar_rect.max.x + 16.0,
-            ctx.screen.min.y + pad,
+            ctx.screen.min.y + TITLE_H,
             (ctx.screen.max.x - pad - (sidebar_rect.max.x + 16.0)).max(320.0),
-            (ctx.screen.height() - pad * 2.0).max(200.0),
+            (ctx.screen.height() - TITLE_H - pad).max(200.0),
         );
 
         let is_fa = self.config.ui_language == UiLanguage::Persian;
@@ -1443,6 +1497,6 @@ impl App for HZFlowApp {
         } else {
             60
         };
-        ctx.request_repaint_after(Duration::from_millis(next_ms));
+        ctx.request_repaint_after(Duration::from_millis(if self.recording_hotkey.is_some() { 16 } else { next_ms }));
     }
 }
