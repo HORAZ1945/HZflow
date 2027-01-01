@@ -1,116 +1,154 @@
-<div align="center">
-
-<img src="assets/hzflow.png" alt="HZFlow Logo" width="110" />
-
-# HZFlow — اچ زد فلو
-
-**Free Offline Persian & English Push-to-Talk Speech-to-Text App for Windows**  
-**نرم‌افزار رایگان، کاملاً آفلاین و سریع تبدیل گفتار به متن فارسی و انگلیسی برای ویندوز (جایگزین Wispr Flow)**
-
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/HORAZ1945/HZflow/releases)
-[![Built With](https://img.shields.io/badge/Built%20With-Rust-DEA584?style=for-the-badge&logo=rust&logoColor=black)](https://www.rust-lang.org/)
-[![Privacy](https://img.shields.io/badge/100%25-Offline%20%26%20Private-00C896?style=for-the-badge)](#features)
-[![Languages](https://img.shields.io/badge/Languages-Persian%20%7C%20English-6366F1?style=for-the-badge)](#ویژگی‌ها)
-[![Releases](https://img.shields.io/github/v/release/HORAZ1945/HZflow?style=for-the-badge&color=0EA5E9)](https://github.com/HORAZ1945/HZflow/releases)
-
-<!-- After uploading your generated images to assets/, uncomment the line below: -->
-<!-- <img src="assets/banner.png" alt="HZFlow Banner — اچ زد فلو" width="100%" /> -->
-
-</div>
-
----
-
-## What is HZFlow?
-
-**HZFlow (اچ زد فلو)** is a lightweight, privacy-first **offline speech-to-text (ASR)** desktop application for **Windows**, built natively in **Rust**. It works as a fast, free, local **Wispr Flow alternative** with first-class support for both **Persian (فارسی)** and **English**.
-
-Hold your hotkey, speak naturally, release—and your words are typed directly into any active window with **zero cloud dependency**, **zero subscriptions**, and **zero internet required**.
-
----
-
-## Features
-
-| Feature | Description |
-| :--- | :--- |
-| **100% Offline & Private** | All audio processing and speech recognition run locally on your machine. Your voice never leaves your PC. |
-| **Persian & English (دوزبانه)** | Accurate local recognition for both **Farsi (فارسی)** and **English**, with proper RTL Persian display support. |
-| **Push-to-Talk & Hotkey Modes** | Hold or toggle your preferred global hotkey (`hotkey.rs`) and dictate directly into any app (`injector.rs`). |
-| **Floating Glass Widget** | Sleek, unobtrusive floating capsule (`widget.rs`) with live audio feedback that stays out of your way. |
-| **System Tray Support** | Minimizes cleanly to the Windows system tray (`tray.rs`) so it's always ready when you need it. |
-| **Native Rust Performance** | Fast startup, tiny memory footprint, and smooth audio capture (`audio.rs`) tailored for Windows. |
-| **Customizable Themes & i18n** | Dark modern themes (`theme.rs`) and bilingual interface (`i18n.rs`). |
-
-<!-- Optional UI showcase & feature visual (uncomment after uploading to assets/): -->
-<!--
 <p align="center">
-  <img src="assets/showcase.png" alt="HZFlow Floating Widget Showcase" width="49%" />
-  <img src="assets/features.png" alt="HZFlow Key Features" width="49%" />
+  <img src="assets/hzflow-banner.jpg" alt="HZFlow — Offline Liquid Glass Voice-to-Text Studio for Windows" width="100%" />
 </p>
--->
+
+<h1 align="center">HZFlow v2.0</h1>
+
+<p align="center">
+  <strong>Fast, private, 100% offline Persian (Farsi) & English Push-to-Talk speech-to-text studio for Windows.</strong><br/>
+  Powered by <a href="https://github.com/dkaraush/tinyasr">TinyASR</a> and native GPU <a href="https://github.com/MasterKPG/rust-glass">rust-glass</a> Liquid Glass.
+</p>
+
+<p align="center">
+  <a href="https://github.com/HORAZ1945/HZflow/releases"><img src="https://img.shields.io/github/v/release/HORAZ1945/HZflow?include_prereleases&style=flat-square&color=ff6b00&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/HORAZ1945/HZflow/actions"><img src="https://img.shields.io/github/actions/workflow/status/HORAZ1945/HZflow/build.yml?style=flat-square&label=Windows%20Build" alt="Build Status" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0078D4?style=flat-square" alt="Windows x64" />
+  <img src="https://img.shields.io/badge/Privacy-100%25%20Offline-10B981?style=flat-square" alt="100% Offline" />
+  <img src="https://img.shields.io/badge/Languages-English%20%26%20%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-A855F7?style=flat-square" alt="English and Persian" />
+  <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-4F9CFF?style=flat-square" alt="License GPL-3.0" />
+</p>
+
+<p align="center">
+  <a href="#download-windows-x64"><strong>Download Installer</strong></a> ·
+  <a href="#key-features">Features</a> ·
+  <a href="#floating-ear-pill">Floating Pill</a> ·
+  <a href="#liquid-glass-themes">Themes</a> ·
+  <a href="#global-hotkeys--modes">Hotkeys</a> ·
+  <a href="#معرفی-فارسی">فارسی</a>
+</p>
 
 ---
 
-## Download & Installation
+## Why HZFlow?
 
-Download the latest Windows build from the [**Releases page**](https://github.com/HORAZ1945/HZflow/releases) (or from the latest green workflow run in [**GitHub Actions**](https://github.com/HORAZ1945/HZflow/actions)):
+Most dictation tools send your voice to the cloud, require monthly subscriptions, or struggle with Persian (Farsi) typing on Windows. **HZFlow** runs completely locally on your CPU using quantized **TinyASR** models, wraps the interface in real GPU-accelerated **Liquid Glass** refraction (`rust-glass`), and types Persian and English directly into any app with zero cloud latency.
 
-- **`HZFlow-Setup.exe`** — Standard Windows installer (recommended).
-- **`HZFlow-Portable.zip`** — No-install portable package; extract and run `HZFlow.exe`.
-
-> **Quick Start:**
-> 1. Launch **HZFlow**.
-> 2. Pick your microphone and preferred **Push-to-Talk** hotkey.
-> 3. Click into any text field (Telegram, Word, Browser, VS Code, etc.), hold your hotkey, speak Persian or English, and release!
+- **Zero Cloud, Zero API Keys** — Your audio never leaves your PC.
+- **No Clipboard Clobbering** — Uses Win32 `SendInput` (`KEYEVENTF_UNICODE`) to type straight into browsers, editors, chat apps, and games.
+- **Lightweight & Portable** — Ships as both a Windows installer (`HZFlow-Setup.exe`) and a standalone portable archive (`HZFlow-Portable.zip`).
 
 ---
 
-## Build from Source
+## Download (Windows x64)
 
-Make sure you have [Rust](https://rustup.rs/) installed on Windows:
+1. Open the **[Releases](https://github.com/HORAZ1945/HZflow/releases)** page.
+2. Download either:
+   - **`HZFlow-Setup.exe`** — Standard installer with optional Desktop shortcut and Run-on-Startup.
+   - **`HZFlow-Portable.zip`** — Extract anywhere and run `HZFlow.exe` (includes `tinyasr.dll` and all offline models).
+3. Launch HZFlow, pick your microphone & shortcut, hold **`Ctrl + Space`**, speak, and release.
+
+> **Note:** All required offline models (`en-fa.tzf`, `fa.tzf`, `silero_vad.onnx`, `tinylid.bin`) are pre-bundled inside both downloads.
+
+---
+
+## Key Features
+
+| Feature | Details |
+| :--- | :--- |
+| **Offline Speech Engine** | `tinyasr.dll` running locally on CPU with Silero VAD speech detection |
+| **Auto Language Detection** | Bundled `tinylid.bin` switches automatically between **Persian (`fa`)** and **English (`en`)** |
+| **Dual Models** | Switch between `en-fa.tzf` (bilingual) and `fa.tzf` (Persian-only) anytime |
+| **Speech DSP Chain** | 80 Hz high-pass, 7.6 kHz low-pass, gentle presence boost, soft AGC & silence trim |
+| **Offline Typo Fixer** | Built-in conservative spell correction for English and Persian transcripts |
+| **System Tray & Cloak** | Cloaks cleanly to the Windows System Tray so hotkeys and the floating pill stay live |
+| **Bilingual UI** | Instant toggle between English and Persian interface languages |
+
+---
+
+## Floating Ear Pill
+
+<p align="center">
+  <img src="assets/hzflow-pill.jpg" alt="HZFlow Always-on-Top Liquid Glass Floating Pill" width="90%" />
+</p>
+
+A razor-sharp, click-through **Always-on-Top** Win32 layered capsule sits discreetly at the top edge of your screen (Top Center, Top Left, or Top Right) with a real-time oscilloscope waveform and glowing state indicator:
+
+- **Idle** — Subtle frosted glass
+- **Listening** — Theme accent glow with live microphone peak waveform
+- **Transcribing** — Amber pulse
+- **Done / Error** — Crisp green or red feedback flash
+
+---
+
+## Liquid Glass Themes
+
+<p align="center">
+  <img src="assets/hzflow-themes.jpg" alt="HZFlow Six Liquid Glass Color Themes" width="90%" />
+</p>
+
+Powered by `rust-glass` v0.5.1 with live GPU refraction, adjustable tint, and optional Reduce Motion mode:
+
+- **Orange & Black (Ember Noir)** — Default high-contrast matte obsidian with warm amber glow
+- **Obsidian Aura** — Deep midnight blue & violet refraction
+- **Neon Pulse** — Electric magenta, purple & cyan
+- **Emerald Studio** — Calm studio emerald & teal
+- **Warm Amber** — Rich amber, crimson & gold
+- **Clean Daylight** — Bright frosted ice light mode
+
+---
+
+## Global Hotkeys & Modes
+
+Choose **Push-to-Talk** (hold while speaking), **Toggle** (tap to start/stop), or **Both** (hold to talk, double-tap to lock):
+
+- `Ctrl + Space` *(default)*
+- `Alt + Space`
+- `Ctrl + Shift + Space`
+- `F8`
+- `Right Alt`
+- **Custom Shortcut Recorder** — Record your own combo right inside the app (press `Esc` to cancel)
+
+### Text Output Modes
+- **Auto-Paste & Restore Clipboard** *(default)* — Types via direct Unicode `SendInput`
+- **Auto-Paste** — Direct Unicode typing into the focused cursor
+- **Copy Only** — Copies transcripts to clipboard without typing
+
+---
+
+## Tech Stack & Building from Source
+
+- **Language:** Rust (Edition 2024, MSRV 1.90+)
+- **UI Framework:** `rust-glass` v0.5.1 (wgpu GPU Liquid Glass)
+- **ASR Runtime:** [TinyASR](https://github.com/dkaraush/tinyasr) (`c-api`, compiled as `tinyasr.dll`)
+- **Audio Capture:** `cpal` 16 kHz mono capture
+- **Windows Integration:** `windows-sys` 0.59 (DWM cloak, `SetWindowDisplayAffinity`, `UpdateLayeredWindow`, `SendInput`, Registry startup)
+- **Installer:** Inno Setup 6 (`installer/hzflow.iss`)
+- **CI/CD:** GitHub Actions (`.github/workflows/build.yml`) builds `HZFlow-Setup.exe` & `HZFlow-Portable.zip` on Windows runners and automatically publishes GitHub Releases on `v*` tags.
 
 ```bash
-git clone https://github.com/HORAZ1945/HZflow.git
-cd HZflow
 cargo build --release
 ```
 
-The compiled binary will be available at `target/release/HZFlow.exe` (or check `Cargo.toml` for exact binary name).
+Place `tinyasr.dll` alongside `HZFlow.exe` and `en-fa.tzf`, `fa.tzf`, `silero_vad.onnx`, and `tinylid.bin` inside a `models/` directory next to the executable.
 
 ---
 
-<div dir="rtl">
+<div dir="rtl" id="معرفی-فارسی">
 
-## اچ زد فلو (HZFlow) چیست؟
+## معرفی فارسی
 
-**اچ زد فلو (HZFlow)** یک نرم‌افزار **رایگان، کاملاً آفلاین و فوق‌سریع تبدیل صدا به متن (Speech-to-Text)** برای **ویندوز** است که با زبان **Rust** ساخته شده و به‌عنوان یک جایگزین محلی و آزاد برای **Wispr Flow** طراحی شده است.
+**HZFlow** یک ابزار تبدیل گفتار به متن (Speech-to-Text) **کاملاً آفلاین، سریع و رایگان** برای ویندوز ۱۰ و ۱۱ است که از زبان‌های **فارسی و انگلیسی** پشتیبانی می‌کند.
 
-کافی است کلید میانبر را نگه دارید، به **فارسی یا انگلیسی** صحبت کنید و رها کنید؛ متن شما بدون نیاز به اینترنت و بدون ارسال صدا به هیچ سروری، مستقیم در هر برنامه‌ای که در حال تایپ هستید درج می‌شود.
-
-### ویژگی‌ها
-- **کاملاً آفلاین و امن:** پردازش صدا روی سیستم خودتان انجام می‌شود و هیچ دیتایی به فضای ابری ارسال نمی‌گردد.
-- **پشتیبانی از فارسی و انگلیسی:** تشخیص گفتار دقیق برای زبان فارسی و انگلیسی با پشتیبانی از نمایش راست‌به‌چپ (RTL).
-- **حالت Push-to-Talk:** تایپ صوتی سریع در تمام برنامه‌های ویندوز (تلگرام، مرورگر، ورد، وی‌اس‌کد و...).
-- **ویجت شناور شیشه‌ای:** نمایشگر زیبا و مینیمال وضعیت میکروفون هنگام ضبط صدا.
-- **اجرا در پس‌زمینه (System Tray):** همیشه در کنار ساعت ویندوز آماده به‌کار است.
-- **سرعت و بهینگی بالا:** نوشته‌شده با Rust برای مصرف بسیار کم رم و پردازنده.
-
-### دانلود و نصب
-نسخه‌های آماده ویندوز را از بخش [**Releases**](https://github.com/HORAZ1945/HZflow/releases) یا از آخرین بیلد موفق در [**GitHub Actions**](https://github.com/HORAZ1945/HZflow/actions) دریافت کنید:
-- **`HZFlow-Setup.exe`** — فایل نصبی استاندارد ویندوز (پیشنهادی).
-- **`HZFlow-Portable.zip`** — نسخه پرتابل بدون نیاز به نصب.
+- **۱۰۰٪ آفلاین و خصوصی:** تمام پردازش‌ها روی CPU سیستم خودتان با موتور **TinyASR** انجام می‌شود و هیچ صدایی به اینترنت ارسال نمی‌شود.
+- **تشخیص خودکار زبان:** با کمک `tinylid.bin` به‌صورت خودکار بین فارسی و انگلیسی جابه‌جا می‌شود.
+- **رابط کاربری Liquid Glass واقعی:** طراحی‌شده با موتور GPU **`rust-glass`** همراه با ۶ تم رنگی، کپسول شناور Always-on-Top و تایپ مستقیم Unicode بدون خراب کردن کلیپ‌بورد.
+- **کلیدهای میانبر انعطاف‌پذیر:** پشتیبانی از Push-to-Talk، Toggle و حالت ترکیبی (پیش‌فرض: `Ctrl + Space`).
+- **دانلود:** آخرین نسخه **`HZFlow-Setup.exe`** یا **`HZFlow-Portable.zip`** را از بخش **[Releases](https://github.com/HORAZ1945/HZflow/releases)** دریافت کنید.
 
 </div>
 
 ---
 
-## Keywords / کلیدواژه‌ها
-
-`HZFlow` · `اچ زد فلو` · `اچ‌زد فلو` · `تبدیل گفتار به متن فارسی آفلاین` · `تایپ صوتی ویندوز` · `Persian Speech to Text` · `Farsi Offline ASR` · `Wispr Flow Alternative` · `Push-to-Talk` · `Rust Windows App`
-
----
-
-## Repository
-
-- **GitHub:** [HORAZ1945/HZflow](https://github.com/HORAZ1945/HZflow)
-- **Actions / Builds:** [github.com/HORAZ1945/HZflow/actions](https://github.com/HORAZ1945/HZflow/actions)
-- **Releases:** [github.com/HORAZ1945/HZflow/releases](https://github.com/HORAZ1945/HZflow/releases)
+<p align="center">
+  <sub>Licensed under <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3.0-or-later</a> · Word frequency lists by hermitdave/FrequencyWords (CC BY-SA 4.0) · Built with TinyASR & rust-glass</sub>
+</p>
